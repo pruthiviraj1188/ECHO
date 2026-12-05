@@ -1,7 +1,8 @@
 """Supabase JWT verification and organization/role authorization."""
 
-import logging
 from dataclasses import dataclass
+from functools import lru_cache
+import logging
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
@@ -11,6 +12,15 @@ from app.core.supabase_client import get_supabase_admin
 
 logger = logging.getLogger("echo.auth")
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+@lru_cache(maxsize=1)
+def _get_jwks_client() -> jwt.PyJWKClient | None:
+    settings = get_settings()
+    if not settings.supabase_url:
+        return None
+    jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
+    return jwt.PyJWKClient(jwks_url, cache_keys=True, lifespan=3600)
 
 
 @dataclass(frozen=True)
@@ -29,7 +39,7 @@ class AuthContext:
 
 
 def _decode_user_id_from_token(token: str) -> tuple[str, str]:
-    """Verify Supabase JWT and return (user_id, email)."""
+    """Verify Supabase JWT (HS256 secret, cached JWKS, or Auth API fallback) and return (user_id, email)."""
     settings = get_settings()
     if settings.supabase_jwt_secret:
         try:
@@ -43,7 +53,23 @@ def _decode_user_id_from_token(token: str) -> tuple[str, str]:
             if sub:
                 return str(sub), str(payload.get("email") or "")
         except jwt.PyJWTError as exc:
-            logger.debug("HS256 JWT verification failed, falling back to Supabase Auth API: %s", exc)
+            logger.debug("HS256 JWT verification failed: %s", exc)
+
+    jwks_client = _get_jwks_client()
+    if jwks_client is not None:
+        try:
+            signing_key = jwks_client.get_signing_key_from_jwt(token)
+            payload = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["ES256", "RS256"],
+                audience="authenticated",
+            )
+            sub = payload.get("sub")
+            if sub:
+                return str(sub), str(payload.get("email") or "")
+        except Exception as exc:
+            logger.debug("JWKS JWT verification failed, falling back to Supabase Auth API: %s", exc)
 
     admin = get_supabase_admin()
     if admin is None:

@@ -61,22 +61,27 @@ def run_discovery_for_problem(
     settings = get_settings()
     query_vec = embed_query(problem_text)
 
-    # 1. Search historical problems first
-    prob_res = admin.rpc(
-        "match_problems",
-        {
-            "query_embedding": query_vec,
-            "match_org_id": org_id,
-            "match_count": 5,
-            "allowed_visibilities": allowed_visibilities,
-            "exclude_document_id": current_document_id,
-        },
-    ).execute()
+    # 1. Search historical problems first (gracefully fall back to match_chunks if RPC not yet installed)
+    prob_data = []
+    try:
+        prob_res = admin.rpc(
+            "match_problems",
+            {
+                "query_embedding": query_vec,
+                "match_org_id": org_id,
+                "match_count": 5,
+                "allowed_visibilities": allowed_visibilities,
+                "exclude_document_id": current_document_id,
+            },
+        ).execute()
+        prob_data = prob_res.data or []
+    except Exception as exc:
+        logger.warning("match_problems RPC unavailable, falling back to match_chunks: %s", exc)
 
     candidates: list[dict[str, Any]] = []
     seen_doc_ids: set[str] = set()
 
-    for row in prob_res.data or []:
+    for row in prob_data:
         sim = float(row.get("similarity") or 0.0)
         if sim < settings.discovery_similarity_threshold:
             continue

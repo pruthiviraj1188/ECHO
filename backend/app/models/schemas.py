@@ -29,9 +29,68 @@ class ExtractedEvent(BaseModel):
 
 class ExtractedEntity(BaseModel):
     name: str
-    entity_type: Literal["person", "system", "project", "technology", "other"] = "other"
+    entity_type: Literal[
+        "project",
+        "person",
+        "team",
+        "problem",
+        "solution",
+        "decision",
+        "event",
+        "technology",
+        "document",
+        "system",
+        "other",
+    ] = "other"
+    aliases: list[str] = Field(default_factory=list)
+    description: str = ""
+    date: str | None = None
+    quote: str = ""
+    page_label: str = ""
     related_to: str | None = None
     relationship: str | None = None
+
+
+class ExtractedRelationship(BaseModel):
+    source_name: str
+    source_type: str
+    type: Literal[
+        "USES_TECHNOLOGY",
+        "OWNED_BY",
+        "MEMBER_OF",
+        "AUTHORED",
+        "MENTIONED_IN",
+        "ENCOUNTERED",
+        "CAUSED_BY",
+        "RESOLVED_BY",
+        "SOLUTION_USES",
+        "DECIDED",
+        "DECIDED_BY",
+        "SUPERSEDES",
+        "OCCURRED_IN",
+        "AFFECTED",
+        "DEPENDS_ON",
+    ]
+    target_name: str
+    target_type: str
+    valid_from: str | None = None
+    valid_to: str | None = None
+    quote: str
+    page_label: str = ""
+    confidence: float = Field(default=0.9, ge=0.0, le=1.0)
+
+
+class EntityAdjudication(BaseModel):
+    is_same_entity: bool
+    reason: str = ""
+
+
+class ProblemSimilarityJudgment(BaseModel):
+    is_similar: bool
+    shared_symptoms: list[str] = Field(default_factory=list)
+    differences: list[str] = Field(default_factory=list)
+    explanation: str
+    confidence: float = Field(ge=0.0, le=1.0)
 
 
 class ExtractedFact(BaseModel):
@@ -51,12 +110,15 @@ class DocumentExtractionResult(BaseModel):
     problems: list[ExtractedProblem] = Field(default_factory=list)
     events: list[ExtractedEvent] = Field(default_factory=list)
     entities: list[ExtractedEntity] = Field(default_factory=list)
+    relationships: list[ExtractedRelationship] = Field(default_factory=list)
     facts: list[ExtractedFact] = Field(default_factory=list)
 
 
 class DiscoveryJudgment(BaseModel):
     is_relevant: bool
     relevance_score: float = Field(ge=0.0, le=1.0)
+    current_issue_summary: str = ""
+    historical_issue_summary: str = ""
     historical_solution: str
     explanation: str
     differences: str

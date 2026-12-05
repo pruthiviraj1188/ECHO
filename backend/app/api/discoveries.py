@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.auth import AuthContext, get_current_user
 from app.core.supabase_client import get_supabase_admin
 from app.models.schemas import DiscoveryFeedbackRequest, ManualDiscoveryRequest
-from app.services.discovery_service import run_discovery_for_problem
+from app.services.discovery_service import run_discovery_for_problem, split_manual_problems
 
 router = APIRouter(prefix="/api", tags=["discoveries"])
 
@@ -41,18 +41,25 @@ def manual_discovery(
     payload: ManualDiscoveryRequest,
     auth: AuthContext = Depends(get_current_user),
 ) -> dict:
-    results = run_discovery_for_problem(
-        org_id=auth.org_id,
-        problem_text=payload.problem_description,
-        allowed_visibilities=auth.allowed_visibilities,
-        current_document_id=None,
-        current_problem_id=None,
-        current_source_label="Manual problem description",
-        persist=True,
-    )
+    problems = split_manual_problems(payload.problem_description)
+    all_results: list[dict] = []
+    for prob in problems:
+        results = run_discovery_for_problem(
+            org_id=auth.org_id,
+            problem_text=prob,
+            allowed_visibilities=auth.allowed_visibilities,
+            current_document_id=None,
+            current_problem_id=None,
+            current_source_label="Manual problem description",
+            persist=True,
+        )
+        if results:
+            # Keep the top match per split problem so each problem produces one clean card
+            results.sort(key=lambda r: float(r.get("relevance_score") or 0.0), reverse=True)
+            all_results.append(results[0])
     return {
-        "discoveries": results,
-        "count": len(results),
+        "discoveries": all_results,
+        "count": len(all_results),
     }
 
 

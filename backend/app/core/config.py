@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     rag_similarity_threshold: float = Field(default=0.45)
     discovery_similarity_threshold: float = Field(default=0.52)
 
+    # Google OAuth (Gmail & Google Drive connectors)
+    google_client_id: str = Field(default="")
+    google_client_secret: str = Field(default="")
+    google_redirect_uri: str = Field(default="http://127.0.0.1:8010/api/connectors/google/callback")
+    frontend_url: str = Field(default="http://localhost:5174")
+
+    @property
+    def google_oauth_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
     @field_validator("embedding_dim")
     @classmethod
     def validate_embedding_dim(cls, value: int) -> int:

@@ -74,6 +74,45 @@ export function AskPage({ token }: { token: string }) {
     }
   }
 
+  const renderTextWithCitations = (text: string, citations: CitationItem[]) => {
+    const citMap = new Map<number, CitationItem>();
+    (citations || []).forEach((c) => citMap.set(c.index, c));
+
+    const parts = text.split(/(\[\d+\]|\[unsupported\])/g);
+    return parts.map((part, i) => {
+      if (part === "[unsupported]") {
+        return (
+          <span
+            key={i}
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-medium"
+          >
+            unsupported
+          </span>
+        );
+      }
+      const match = part.match(/^\[(\d+)\]$/);
+      if (match) {
+        const idx = Number(match[1]);
+        const cit = citMap.get(idx);
+        if (!cit) {
+          return null;
+        }
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setActiveCitation(cit)}
+            title={`${cit.document_title} · ${cit.page_label}`}
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-[#4F46E5] font-semibold text-[11px] align-baseline transition-colors"
+          >
+            [{idx}]
+          </button>
+        );
+      }
+      return <span key={i}>{part}</span>;
+    });
+  };
+
   return (
     <div className="flex gap-6 h-[calc(100vh-8.5rem)]">
       {/* Main Centred Chat */}
@@ -166,15 +205,19 @@ export function AskPage({ token }: { token: string }) {
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                         From the documents
                       </span>
-                      <p className="mt-1 text-stone-900 leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                      <div className="mt-1 text-stone-900 leading-relaxed whitespace-pre-wrap">
+                        {renderTextWithCitations(msg.content, msg.citations || [])}
+                      </div>
                     </div>
 
-                    {msg.interpretation && (
+                    {msg.interpretation && msg.interpretation.trim().length > 0 && (
                       <div className="pt-2 border-t border-[#E7E5E4]">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4F46E5]">
                           Echo&apos;s interpretation
                         </span>
-                        <p className="mt-1 text-stone-600 text-xs leading-relaxed">{msg.interpretation}</p>
+                        <div className="mt-1 text-stone-600 text-xs leading-relaxed whitespace-pre-wrap">
+                          {renderTextWithCitations(msg.interpretation, msg.citations || [])}
+                        </div>
                       </div>
                     )}
 

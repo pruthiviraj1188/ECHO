@@ -14,6 +14,7 @@ flowchart LR
 1. **Frontend (`frontend/`)**: React + Vite + TypeScript SPA with 5 calm views (Home, Knowledge, Ask Echo, Discoveries, Insights) and Supabase Auth login (including Demo ID quick-login).
 2. **Backend (`backend/`)**: FastAPI service verifying Supabase JWTs on every request, enforcing `org_id` and `role` (`admin` / `member`) filtering, running background ingestion, RAG retrieval, Forgotten Knowledge Discovery, and Conflict Detection.
 3. **Data Layer (`supabase/`)**: PostgreSQL with `pgvector` (`vector(768)` + HNSW cosine index), private `echo-documents` Storage bucket, and Row Level Security enabled on all tenant tables.
+4. **Living Knowledge Graph (`backend/app/services/graph_service.py`, `backend/app/api/graph.py`)**: Additive schema (`knowledge_entities`, `knowledge_relationships`, `entity_mentions`, `entity_merge_candidates`, `match_entities`) supporting non-destructive entity resolution, chronological supersession by `document_date`, inferred cross-project links (`SIMILAR_TO`, `POTENTIALLY_RELEVANT_TO`, `RELATED_PROJECT`), and time-travel (`as_of`) graph queries.
 
 ## Technology Justification
 

@@ -8,7 +8,7 @@
 | 3.3 Preserve decisions, events, updates; append-only memory | Single-pass extraction + append-only timeline + conflict flagging | `backend/app/services/extraction_service.py`, `supabase/migrations/001_initial_schema.sql` |
 | 3.4 Meaningful GenAI, minimal fabrication, source attribution | Grounded-only prompts, `verify_citations()`, Facts vs Interpretation | `backend/app/services/rag_service.py` |
 | 3.5 Intuitive UX | 5-item Notion/Linear-style light UI with empty states & toasts | `frontend/src/components/Layout.tsx` |
-| 4 Knowledge graph | Interactive Connections explorer (Projects, Docs, Decisions, Problems, Solutions) | `backend/app/api/insights.py`, `frontend/src/pages/InsightsPage.tsx` |
+| 4 Knowledge graph | Interactive Living Knowledge Graph (`Insights → Connections`), entity drawer, time-travel `as_of`, merge candidates | `backend/app/services/graph_service.py`, `backend/app/api/graph.py`, `frontend/src/components/ConnectionsTab.tsx` |
 | 4 Memory evolution | Date-ordered Timeline with superseded markers | `backend/app/api/insights.py`, `frontend/src/pages/InsightsPage.tsx` |
 | 4 Conflict detection | Side-by-side older vs newer fact cards, both preserved | `backend/app/services/conflict_service.py`, `frontend/src/pages/InsightsPage.tsx` |
 | 4 Decision intelligence | Decisions stored with rationale ("why") and queried in Ask Echo | `decisions` table, `backend/app/services/rag_service.py` |

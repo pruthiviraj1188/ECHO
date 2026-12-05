@@ -13,6 +13,12 @@ During ingestion, one Gemini call with enforced JSON schema (`DocumentExtraction
 - `entities[]`: people, systems, projects, technologies with relationships
 - `facts[]`: subject/predicate/object_value attribute statements for conflict detection
 
+## Living Knowledge Graph & Relationship Intelligence
+- **Entity Resolution (`graph_service.py`)**: Normalizes names and version suffixes (`PostgreSQL 15` ↔ `Postgres 15`), checks aliases and `match_entities` vector similarity, and creates `entity_merge_candidates` for ambiguous people/project names instead of auto-merging.
+- **Verifiable Evidence & Supersession**: `verify_quote_in_chunks()` rejects extracted relationships whose quote does not appear in source chunks. Exclusive relationships (e.g., RDBMS technology switches) are ordered by `document_date` (never upload order) so older records are marked `superseded` with `valid_to` and `superseded_by` while preserving full history.
+- **Inference Pass**: Computes `SIMILAR_TO` (cross-project problems), `POTENTIALLY_RELEVANT_TO` (historical solution → new problem), and `RELATED_PROJECT` edges, always labelled `Inferred`.
+- **Ask Echo Graph Expansion**: `_expand_graph_context()` in `rag_service.py` expands 1–2 hops around query entities to guide relational Q&A while keeping cited document chunks as the source of truth.
+
 ## Grounded RAG & Citation Verification
 1. Follow-up questions are rewritten into standalone queries using the last 6 conversation turns.
 2. Top-8 chunks are retrieved via `match_chunks` (cosine similarity, filtered by `org_id` and `allowed_visibilities`).

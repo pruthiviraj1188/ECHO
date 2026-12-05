@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   ResponsiveContainer,
   LineChart,
@@ -15,43 +16,45 @@ import { apiRequest } from "../lib/api";
 import type {
   AnalyticsResponse,
   ConflictItem,
-  ConnectionsResponse,
   TimelineItem,
 } from "../types/echo";
 import { useToast } from "../components/Toast";
+import { ConnectionsTab } from "../components/ConnectionsTab";
 
 type Tab = "timeline" | "conflicts" | "connections" | "analytics";
 
-const NODE_COLORS: Record<string, string> = {
-  Project: "bg-indigo-50 text-[#4F46E5] border-indigo-200",
-  Document: "bg-stone-100 text-stone-800 border-stone-200",
-  Decision: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  Problem: "bg-amber-50 text-amber-800 border-amber-200",
-  Solution: "bg-sky-50 text-sky-800 border-sky-200",
-};
-
 export function InsightsPage({ token }: { token: string }) {
   const { showToast } = useToast();
-  const [tab, setTab] = useState<Tab>("timeline");
+  const [searchParams] = useSearchParams();
+  const initialTab = (searchParams.get("tab") as Tab) || "timeline";
+  const [tab, setTab] = useState<Tab>(
+    ["timeline", "conflicts", "connections", "analytics"].includes(initialTab) ? initialTab : "timeline"
+  );
+
+  useEffect(() => {
+    const connected = searchParams.get("connected");
+    const err = searchParams.get("error");
+    if (connected) {
+      showToast(`Connected ${connected === "gmail" ? "Gmail" : "Google Drive"} successfully.`);
+    } else if (err) {
+      showToast(`Google connection failed: ${err}`, "error");
+    }
+  }, [searchParams, showToast]);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
-  const [connections, setConnections] = useState<ConnectionsResponse>({ nodes: [], edges: [] });
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
     Promise.all([
       apiRequest<TimelineItem[]>("/api/insights/timeline", {}, token),
       apiRequest<ConflictItem[]>("/api/insights/conflicts", {}, token),
-      apiRequest<ConnectionsResponse>("/api/insights/connections", {}, token),
       apiRequest<AnalyticsResponse>("/api/insights/analytics", {}, token),
     ])
-      .then(([tl, cf, cn, an]) => {
+      .then(([tl, cf, an]) => {
         setTimeline(tl);
         setConflicts(cf);
-        setConnections(cn);
         setAnalytics(an);
       })
       .catch((err: Error) => showToast(err.message, "error"))
@@ -64,10 +67,6 @@ export function InsightsPage({ token }: { token: string }) {
     { id: "connections", label: "Connections", icon: Network },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
   ];
-
-  const relatedEdges = selectedNodeId
-    ? connections.edges.filter((e) => e.source === selectedNodeId || e.target === selectedNodeId)
-    : [];
 
   return (
     <div className="space-y-6">
@@ -187,60 +186,7 @@ export function InsightsPage({ token }: { token: string }) {
           )}
 
           {/* Connections Tab */}
-          {tab === "connections" && (
-            <div className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-5">
-              {connections.nodes.length === 0 ? (
-                <p className="text-sm text-stone-500 text-center py-6">
-                  No connections mapped yet.
-                </p>
-              ) : (
-                <>
-                  <p className="text-xs text-stone-500">
-                    Click any node to inspect its connected Projects, Documents, Decisions, Problems, and Solutions.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {connections.nodes.map((n) => (
-                      <button
-                        key={n.id}
-                        onClick={() => setSelectedNodeId(n.id === selectedNodeId ? null : n.id)}
-                        className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${
-                          NODE_COLORS[n.type] || "bg-stone-100 text-stone-700"
-                        } ${selectedNodeId === n.id ? "ring-2 ring-[#4F46E5]" : ""}`}
-                      >
-                        <span className="opacity-70 mr-1">{n.type}:</span>
-                        {n.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {selectedNodeId && (
-                    <div className="pt-4 border-t border-[#E7E5E4] space-y-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                        Related Connections ({relatedEdges.length})
-                      </h3>
-                      {relatedEdges.length === 0 ? (
-                        <p className="text-xs text-stone-500">No direct edges for this node.</p>
-                      ) : (
-                        <ul className="space-y-1.5 text-xs text-stone-700">
-                          {relatedEdges.map((edge, idx) => {
-                            const src = connections.nodes.find((x) => x.id === edge.source);
-                            const tgt = connections.nodes.find((x) => x.id === edge.target);
-                            return (
-                              <li key={idx} className="flex items-center gap-2 bg-[#FAFAF9] px-3 py-2 rounded-lg border border-[#E7E5E4]">
-                                <span className="font-medium">{src?.label || edge.source}</span>
-                                <span className="text-[#4F46E5] font-mono text-[11px]">—{edge.label}→</span>
-                                <span className="font-medium">{tgt?.label || edge.target}</span>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {tab === "connections" && <ConnectionsTab token={token} />}
 
           {/* Analytics Tab */}
           {tab === "analytics" && analytics && (

@@ -13,6 +13,8 @@ from app.api.documents import router as documents_router
 from app.api.ask import router as ask_router
 from app.api.discoveries import router as discoveries_router
 from app.api.insights import router as insights_router
+from app.api.graph import router as graph_router
+from app.api.connectors import router as connectors_router
 
 setup_logging()
 logger = logging.getLogger("echo.main")
@@ -53,6 +55,8 @@ app.include_router(documents_router)
 app.include_router(ask_router)
 app.include_router(discoveries_router)
 app.include_router(insights_router)
+app.include_router(graph_router)
+app.include_router(connectors_router)
 
 
 @app.exception_handler(Exception)

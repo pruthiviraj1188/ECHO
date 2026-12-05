@@ -3,6 +3,7 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services.graph_service import normalize_entity_name, verify_quote_in_chunks
 from app.services.rag_service import verify_citations
 from app.services.text_processor import (
     chunk_sections,
@@ -54,4 +55,21 @@ def test_citation_verification_drops_invalid_indices():
     cleaned, valid = verify_citations(text, max_index=2)
     assert valid == [1, 2]
     assert "[99]" not in cleaned
+    assert "[unsupported]" in cleaned
     assert "[1]" in cleaned and "[2]" in cleaned
+
+
+def test_entity_normalization_and_quote_verification():
+    assert normalize_entity_name("PostgreSQL 15") == "postgresql"
+    assert normalize_entity_name("Postgres 15") == "postgresql"
+    assert normalize_entity_name("Redis") == "redis"
+
+    chunks = [{"id": "c1", "page_label": "Page 1", "text": "Project Mercury added Redis caching with 60 s TTL."}]
+    assert verify_quote_in_chunks("added Redis caching with 60 s TTL", chunks) is not None
+    assert verify_quote_in_chunks("completely fabricated quote not in doc", chunks) is None
+
+
+def test_connectors_require_auth():
+    client = TestClient(app)
+    res = client.get("/api/connectors")
+    assert res.status_code == 401

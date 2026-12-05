@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.supabase_client import get_supabase_admin
 from app.models.schemas import PasteKnowledgeRequest
 from app.services.extraction_service import normalize_date_str
+from app.services.graph_service import cleanup_graph_on_document_delete
 from app.services.ingestion_service import get_or_create_project, process_document_pipeline
 from app.services.text_processor import compute_content_hash
 
@@ -299,4 +300,5 @@ def delete_document(
         except Exception as exc:
             logger.warning("Failed to remove storage file: %s", exc)
 
+    cleanup_graph_on_document_delete(auth.org_id, document_id)
     admin.table("documents").delete().eq("id", document_id).eq("org_id", auth.org_id).execute()

@@ -9,6 +9,7 @@ from app.services.conflict_service import detect_conflicts_for_document
 from app.services.discovery_service import run_discovery_for_problem
 from app.services.extraction_service import extract_structured_knowledge, normalize_date_str
 from app.services.gemini_service import embed_texts
+from app.services.graph_service import build_graph_for_document
 from app.services.text_processor import (
     ExtractedSection,
     chunk_sections,
@@ -106,7 +107,8 @@ def process_document_pipeline(
                     "metadata": {"source_title": title},
                 }
             )
-        admin.table("document_chunks").insert(chunk_rows).execute()
+        chunk_res = admin.table("document_chunks").insert(chunk_rows).execute()
+        persisted_chunks = chunk_res.data or []
 
         # 3. Analyzing (single-pass structured extraction)
         _set_doc_status(document_id, "analyzing")
@@ -205,43 +207,7 @@ def process_document_pipeline(
             fact_res = admin.table("facts").insert(fact_rows).execute()
             persisted_facts = fact_res.data or []
 
-        # Persist Entities & Relationships
-        if extracted.entities:
-            entity_id_by_name: dict[str, str] = {}
-            ent_rows = [
-                {
-                    "org_id": org_id,
-                    "document_id": document_id,
-                    "project_id": final_project_id,
-                    "name": e.name,
-                    "entity_type": e.entity_type,
-                }
-                for e in extracted.entities
-            ]
-            ent_res = admin.table("knowledge_entities").insert(ent_rows).execute()
-            for row in ent_res.data or []:
-                entity_id_by_name[row["name"].lower()] = row["id"]
-
-            rel_rows = []
-            for e in extracted.entities:
-                if e.related_to and e.relationship:
-                    src_id = entity_id_by_name.get(e.name.lower())
-                    tgt_id = entity_id_by_name.get(e.related_to.lower())
-                    if src_id and tgt_id and src_id != tgt_id:
-                        rel_rows.append(
-                            {
-                                "org_id": org_id,
-                                "document_id": document_id,
-                                "source_entity_id": src_id,
-                                "target_entity_id": tgt_id,
-                                "relationship_type": e.relationship,
-                                "source_label": title,
-                            }
-                        )
-            if rel_rows:
-                admin.table("knowledge_relationships").insert(rel_rows).execute()
-
-        # Mark Ready BEFORE running Trigger A/conflicts so the doc is searchable
+        # Mark Ready BEFORE graph inference / Trigger A / conflicts so the user can query immediately
         _set_doc_status(
             document_id,
             "ready",
@@ -249,6 +215,22 @@ def process_document_pipeline(
             project_id=final_project_id,
             document_date=final_date,
         )
+
+        # Build Living Knowledge Graph (entities, mentions, verified relationships, supersession, inference)
+        try:
+            resolved_project_name = project_name_hint or extracted.project
+            build_graph_for_document(
+                org_id=org_id,
+                document_id=document_id,
+                document_title=title,
+                document_date=final_date,
+                project_name=resolved_project_name,
+                extracted=extracted,
+                chunks=persisted_chunks,
+                allowed_visibilities=allowed_visibilities,
+            )
+        except Exception as graph_exc:
+            logger.exception("Living Knowledge Graph step failed (document remains searchable): %s", graph_exc)
 
         # 4. Run Discovery Trigger A for extracted problems
         discoveries_found = 0

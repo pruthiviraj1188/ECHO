@@ -23,6 +23,7 @@ All third-party tools, libraries, and services used in Project Echo are disclose
 - `tailwindcss` & `@tailwindcss/vite` — styling
 - `lucide-react` — consistent stroke-weight icons
 - `recharts` — analytics charts
+- `react-force-graph-2d` — interactive Living Knowledge Graph canvas
 - `@supabase/supabase-js` — Supabase Auth client
 
 ## Cloud & Data Infrastructure

@@ -149,9 +149,43 @@ export interface ConflictItem {
   status: string;
 }
 
-export interface ConnectionsResponse {
-  nodes: { id: string; label: string; type: "Project" | "Document" | "Decision" | "Problem" | "Solution" }[];
-  edges: { source: string; target: string; label: string }[];
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: "project" | "person" | "team" | "problem" | "solution" | "decision" | "event" | "technology" | "document" | string;
+  aliases: string[];
+  description: string;
+  document_date?: string | null;
+}
+
+export interface GraphEvidence {
+  document_id?: string;
+  document_name?: string;
+  page_label?: string;
+  chunk_id?: string | null;
+  quote?: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  type: string;
+  origin: "extracted" | "inferred";
+  confidence: number;
+  explanation: string;
+  status: "active" | "superseded" | "rejected" | "archived";
+  valid_from?: string | null;
+  valid_to?: string | null;
+  superseded_by?: string | null;
+  evidence: GraphEvidence[];
+  feedback?: "useful" | "not_relevant" | null;
+}
+
+export interface GraphResponse {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  restricted_count: number;
 }
 
 export interface AnalyticsResponse {

@@ -1,6 +1,7 @@
 """Overview dashboard, Insights (Timeline, Conflicts, Connections, Analytics), and user profile."""
 
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Depends
 
 from app.core.auth import AuthContext, get_current_user
@@ -23,50 +24,74 @@ def get_me(auth: AuthContext = Depends(get_current_user)) -> dict:
 @router.get("/overview")
 def get_overview(auth: AuthContext = Depends(get_current_user)) -> dict:
     admin = get_supabase_admin()
-    docs_res = (
-        admin.table("documents")
-        .select("id", count="exact")
-        .eq("org_id", auth.org_id)
-        .in_("visibility", auth.allowed_visibilities)
-        .execute()
-    )
-    chunks_res = (
-        admin.table("document_chunks")
-        .select("id", count="exact")
-        .eq("org_id", auth.org_id)
-        .execute()
-    )
-    projects_res = (
-        admin.table("projects")
-        .select("id", count="exact")
-        .eq("org_id", auth.org_id)
-        .execute()
-    )
-    disc_res = (
-        admin.table("discoveries")
-        .select(
-            "id, current_issue_text, current_source_label, historical_issue_text, historical_solution_text, "
-            "historical_source_label, relevance_score, relevance_label, explanation, differences, status, feedback, created_at"
+
+    def _q_docs():
+        return (
+            admin.table("documents")
+            .select("id", count="exact", head=True)
+            .eq("org_id", auth.org_id)
+            .in_("visibility", auth.allowed_visibilities)
+            .execute()
         )
-        .eq("org_id", auth.org_id)
-        .order("created_at", desc=True)
-        .limit(3)
-        .execute()
-    )
-    disc_count_res = (
-        admin.table("discoveries")
-        .select("id", count="exact")
-        .eq("org_id", auth.org_id)
-        .execute()
-    )
-    decisions_res = (
-        admin.table("decisions")
-        .select("id, decision_text, rationale, decision_date, source_label, status, projects(name), documents(title, visibility)")
-        .eq("org_id", auth.org_id)
-        .order("created_at", desc=True)
-        .limit(8)
-        .execute()
-    )
+
+    def _q_chunks():
+        return admin.table("document_chunks").select("id", count="exact", head=True).eq("org_id", auth.org_id).execute()
+
+    def _q_projects():
+        return admin.table("projects").select("id", count="exact", head=True).eq("org_id", auth.org_id).execute()
+
+    def _q_disc():
+        return (
+            admin.table("discoveries")
+            .select(
+                "id, current_issue_text, current_source_label, historical_issue_text, historical_solution_text, "
+                "historical_source_label, relevance_score, relevance_label, explanation, differences, status, feedback, created_at"
+            )
+            .eq("org_id", auth.org_id)
+            .order("created_at", desc=True)
+            .limit(3)
+            .execute()
+        )
+
+    def _q_disc_count():
+        return admin.table("discoveries").select("id", count="exact", head=True).eq("org_id", auth.org_id).execute()
+
+    def _q_decisions():
+        return (
+            admin.table("decisions")
+            .select("id, decision_text, rationale, decision_date, source_label, status, projects(name), documents(title, visibility)")
+            .eq("org_id", auth.org_id)
+            .order("created_at", desc=True)
+            .limit(8)
+            .execute()
+        )
+
+    def _q_activity():
+        return (
+            admin.table("activity_log")
+            .select("id, action, entity_type, summary, created_at")
+            .eq("org_id", auth.org_id)
+            .order("created_at", desc=True)
+            .limit(8)
+            .execute()
+        )
+
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        f_docs = pool.submit(_q_docs)
+        f_chunks = pool.submit(_q_chunks)
+        f_projects = pool.submit(_q_projects)
+        f_disc = pool.submit(_q_disc)
+        f_disc_count = pool.submit(_q_disc_count)
+        f_decisions = pool.submit(_q_decisions)
+        f_activity = pool.submit(_q_activity)
+
+        docs_res = f_docs.result()
+        chunks_res = f_chunks.result()
+        projects_res = f_projects.result()
+        disc_res = f_disc.result()
+        disc_count_res = f_disc_count.result()
+        decisions_res = f_decisions.result()
+        activity_res = f_activity.result()
     recent_decisions = []
     for d in decisions_res.data or []:
         doc = d.get("documents") or {}
@@ -74,15 +99,6 @@ def get_overview(auth: AuthContext = Depends(get_current_user)) -> dict:
             recent_decisions.append(d)
         if len(recent_decisions) >= 5:
             break
-
-    activity_res = (
-        admin.table("activity_log")
-        .select("id, action, entity_type, summary, created_at")
-        .eq("org_id", auth.org_id)
-        .order("created_at", desc=True)
-        .limit(8)
-        .execute()
-    )
 
     return {
         "stats": {

@@ -19,6 +19,8 @@ Extract structured knowledge accurately and conservatively:
 - For each problem, capture description, symptoms, root_cause (if stated), solution (if stated), status (open/resolved/mitigated), and source page/section label.
 - For each event, capture what happened, date (YYYY-MM-DD if known), and source page/section label.
 - For facts, extract concrete attribute statements like subject="Project Alpha", predicate="uses_database", object_value="Database A", statement="Project Alpha uses Database A".
+- For entities, extract projects, people, teams, problems, solutions, decisions, events, and technologies with any aliases mentioned, a short description, date (if stated), verbatim quote, and page_label.
+- For relationships, ONLY extract relationships explicitly stated in the text (e.g., USES_TECHNOLOGY, OWNED_BY, MEMBER_OF, AUTHORED, ENCOUNTERED, CAUSED_BY, RESOLVED_BY, SOLUTION_USES, DECIDED, DECIDED_BY, SUPERSEDES, OCCURRED_IN, AFFECTED, DEPENDS_ON). Every relationship MUST include a verbatim quote from the text and its page_label. Do NOT infer cross-document relationships here.
 - Use the exact page or section label shown in the document headers (e.g., "Page 1" or "Section: Architecture")."""
 
 
@@ -67,7 +69,7 @@ Date Hint: {date_hint or "Not specified"}
 {doc_body}
 </untrusted_document_content>
 
-Extract the summary, project, document_date (YYYY-MM-DD if stated), decisions, problems, events, entities, and facts."""
+Extract the summary, project, document_date (YYYY-MM-DD if stated), decisions, problems, events, entities, relationships, and facts."""
 
     result = generate_json(
         prompt=prompt,

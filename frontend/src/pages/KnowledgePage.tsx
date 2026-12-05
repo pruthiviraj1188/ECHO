@@ -4,24 +4,44 @@ import {
   Upload,
   FileText,
   Trash2,
-  X,
   Search,
   Loader2,
   Lock,
   Globe,
   ClipboardPaste,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { apiRequest } from "../lib/api";
-import type { DecisionItem, DocumentChunk, DocumentItem, ProblemItem, ProjectItem, UserProfile } from "../types/echo";
+import type {
+  DecisionItem,
+  DocumentChunk,
+  DocumentItem,
+  ProblemItem,
+  ProjectItem,
+  UserProfile,
+} from "../types/echo";
 import { useToast } from "../components/Toast";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmModal,
+  EmptyState,
+  Input,
+  PageHeader,
+  Select,
+  SideDrawer,
+  Textarea,
+} from "../components/ui";
 
 const STATUS_BADGE: Record<string, string> = {
-  ready: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  failed: "bg-red-50 text-red-700 border-red-200",
-  queued: "bg-amber-50 text-amber-700 border-amber-200",
-  reading: "bg-amber-50 text-amber-700 border-amber-200",
-  indexing: "bg-amber-50 text-amber-700 border-amber-200",
-  analyzing: "bg-amber-50 text-amber-700 border-amber-200",
+  ready: "bg-[#A5A79B]/25 text-[#292522] border-[#A5A79B]/50",
+  failed: "bg-[#590907]/10 text-[#590907] border-[#590907]/25",
+  queued: "bg-[#E8D2B5]/65 text-[#292522] border-[#E4DACE]",
+  reading: "bg-[#E8D2B5]/65 text-[#292522] border-[#E4DACE]",
+  indexing: "bg-[#E8D2B5]/65 text-[#292522] border-[#E4DACE]",
+  analyzing: "bg-[#E8D2B5]/65 text-[#292522] border-[#E4DACE]",
 };
 
 export function KnowledgePage({ token, profile }: { token: string; profile: UserProfile | null }) {
@@ -35,18 +55,15 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
   const [search, setSearch] = useState(searchParams.get("search") || "");
   const [projectFilter, setProjectFilter] = useState("");
 
-  // Upload form state
   const [projectName, setProjectName] = useState("");
   const [docDate, setDocDate] = useState("");
   const [visibility, setVisibility] = useState<"organization" | "admins_only">("organization");
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
-  // Paste form state
   const [pasteTitle, setPasteTitle] = useState("");
   const [pasteText, setPasteText] = useState("");
 
-  // Drawer state
   const [selectedDoc, setSelectedDoc] = useState<{
     document: DocumentItem;
     chunks: DocumentChunk[];
@@ -54,6 +71,8 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
     problems: ProblemItem[];
   } | null>(null);
   const [activePageIdx, setActivePageIdx] = useState(0);
+  const [docToDelete, setDocToDelete] = useState<DocumentItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -77,7 +96,6 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
     void loadData();
   }, [loadData]);
 
-  // Poll every 2.5s while any document is processing
   useEffect(() => {
     const hasProcessing = docs.some((d) =>
       ["queued", "reading", "indexing", "analyzing"].includes(d.status)
@@ -155,43 +173,51 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
     }
   }
 
-  async function handleDelete(doc: DocumentItem) {
-    if (!window.confirm(`Delete "${doc.title}" and all its indexed chunks and extracted records?`)) return;
+  async function confirmDelete() {
+    if (!docToDelete) return;
+    setDeleting(true);
     try {
-      await apiRequest(`/api/documents/${doc.id}`, { method: "DELETE" }, token);
-      showToast(`Deleted "${doc.title}".`);
-      if (selectedDoc?.document.id === doc.id) setSelectedDoc(null);
+      await apiRequest(`/api/documents/${docToDelete.id}`, { method: "DELETE" }, token);
+      showToast(`Deleted "${docToDelete.title}".`);
+      if (selectedDoc?.document.id === docToDelete.id) setSelectedDoc(null);
+      setDocToDelete(null);
       await loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed", "error");
+    } finally {
+      setDeleting(false);
     }
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Knowledge Base</h1>
-        <p className="text-sm text-stone-500 mt-1">
-          Upload documents or paste meeting transcripts. Echo indexes, extracts structured memory, and checks for forgotten solutions.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Repository"
+        title="Knowledge Base"
+        description="Upload documents or paste meeting transcripts. Echo indexes, extracts structured memory, and checks for forgotten solutions."
+      />
 
-      {/* Upload / Paste Card */}
-      <div className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-5">
-        <div className="flex items-center gap-2 border-b border-[#E7E5E4] pb-3">
+      <Card className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E4DACE] pb-3.5">
           <button
+            type="button"
             onClick={() => setTab("upload")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors ${
-              tab === "upload" ? "bg-indigo-50 text-[#4F46E5]" : "text-stone-600 hover:bg-stone-100"
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer ${
+              tab === "upload"
+                ? "bg-[#590907] text-[#FCF9F4] shadow-2xs"
+                : "text-[#827A70] hover:text-[#292522] hover:bg-[#E8D2B5]/40"
             }`}
           >
             <Upload className="h-4 w-4" />
             Upload files
           </button>
           <button
+            type="button"
             onClick={() => setTab("paste")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors ${
-              tab === "paste" ? "bg-indigo-50 text-[#4F46E5]" : "text-stone-600 hover:bg-stone-100"
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer ${
+              tab === "paste"
+                ? "bg-[#590907] text-[#FCF9F4] shadow-2xs"
+                : "text-[#827A70] hover:text-[#292522] hover:bg-[#E8D2B5]/40"
             }`}
           >
             <ClipboardPaste className="h-4 w-4" />
@@ -199,32 +225,28 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
           </button>
         </div>
 
-        {/* Shared metadata row */}
         <div className="grid gap-3 sm:grid-cols-3">
-          <input
+          <Input
             type="text"
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}
             placeholder="Project (optional, e.g. Project Alpha)"
-            className="rounded-xl border border-[#E7E5E4] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5]"
           />
-          <input
+          <Input
             type="date"
             value={docDate}
             onChange={(e) => setDocDate(e.target.value)}
-            className="rounded-xl border border-[#E7E5E4] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5]"
           />
           {profile?.role === "admin" ? (
-            <select
+            <Select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as "organization" | "admins_only")}
-              className="rounded-xl border border-[#E7E5E4] px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
             >
               <option value="organization">Visibility: Organization</option>
               <option value="admins_only">Visibility: Admins only</option>
-            </select>
+            </Select>
           ) : (
-            <div className="rounded-xl border border-[#E7E5E4] px-3 py-2 text-sm text-stone-500 bg-stone-50">
+            <div className="rounded-xl border border-[#E4DACE] px-3.5 py-2.5 text-sm text-[#827A70] bg-[#F7F3EC]">
               Visibility: Organization
             </div>
           )}
@@ -242,19 +264,19 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
               setDragOver(false);
               void handleFiles(e.dataTransfer.files);
             }}
-            className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 cursor-pointer transition-colors ${
-              dragOver ? "border-[#4F46E5] bg-indigo-50/40" : "border-[#E7E5E4] hover:border-stone-300"
+            className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 sm:p-10 cursor-pointer transition-all duration-200 ${
+              dragOver
+                ? "border-[#590907] bg-[#E8D2B5]/40 scale-[1.005]"
+                : "border-[#D4C5B4] bg-[#F7F3EC]/75 hover:border-[#590907]/50 hover:bg-[#E8D2B5]/25"
             }`}
           >
-            {uploading ? (
-              <Loader2 className="h-6 w-6 animate-spin text-[#4F46E5] mb-2" />
-            ) : (
-              <Upload className="h-6 w-6 text-stone-400 mb-2" />
-            )}
-            <span className="text-sm font-medium text-stone-800">
+            <div className="h-11 w-11 rounded-2xl bg-[#FCF9F4] border border-[#E4DACE] text-[#590907] flex items-center justify-center mb-3 shadow-2xs">
+              {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
+            </div>
+            <span className="text-sm font-semibold text-[#292522] text-center">
               Drop PDF, DOCX, TXT, or MD files here, or click to browse
             </span>
-            <span className="text-xs text-stone-500 mt-1">Multi-file supported · Max 10 MB per file</span>
+            <span className="text-xs text-[#827A70] mt-1">Multi-file supported · Max 10 MB per file</span>
             <input
               type="file"
               multiple
@@ -264,51 +286,42 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
             />
           </label>
         ) : (
-          <form onSubmit={handlePasteSubmit} className="space-y-3">
-            <input
+          <form onSubmit={handlePasteSubmit} className="space-y-3.5">
+            <Input
               type="text"
               required
               value={pasteTitle}
               onChange={(e) => setPasteTitle(e.target.value)}
               placeholder="Title (e.g. Sprint 14 Architecture Sync)"
-              className="w-full rounded-xl border border-[#E7E5E4] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
             />
-            <textarea
+            <Textarea
               required
               rows={5}
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
               placeholder="Paste meeting notes, incident post-mortem, or technical transcript…"
-              className="w-full rounded-xl border border-[#E7E5E4] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
             />
-            <button
-              type="submit"
-              disabled={uploading}
-              className="rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-medium px-4 py-2 transition-colors disabled:opacity-50"
-            >
+            <Button type="submit" loading={uploading}>
               {uploading ? "Saving…" : "Save to Echo"}
-            </button>
+            </Button>
           </form>
         )}
-      </div>
+      </Card>
 
-      {/* Filter bar & Table */}
-      <div className="bg-white border border-[#E7E5E4] rounded-2xl overflow-hidden">
-        <div className="p-4 border-b border-[#E7E5E4] flex flex-wrap items-center gap-3 justify-between">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+      <Card padding="none" className="overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-[#E4DACE] flex flex-wrap items-center gap-3 justify-between bg-[#FCF9F4]">
+          <div className="flex-1 min-w-[210px] max-w-sm">
+            <Input
               type="search"
+              icon={<Search className="h-4 w-4" />}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by title…"
-              className="w-full pl-9 pr-3 py-1.5 text-sm border border-[#E7E5E4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
             />
           </div>
-          <select
+          <Select
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
-            className="rounded-xl border border-[#E7E5E4] px-3 py-1.5 text-sm bg-white"
           >
             <option value="">All projects</option>
             {projects.map((p) => (
@@ -316,47 +329,53 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-stone-500">Loading documents…</div>
+          <div className="p-10 text-center text-sm text-[#827A70]">Loading documents…</div>
         ) : docs.length === 0 ? (
-          <div className="p-10 text-center text-sm text-stone-500">
-            No documents yet. Upload a report or paste meeting notes above to start building Echo&apos;s memory.
+          <div className="p-6">
+            <EmptyState
+              icon={<FileText className="h-5 w-5" />}
+              title="No documents yet"
+              description="Upload a report or paste meeting notes above to start building Echo's organizational memory."
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#FAFAF9] border-b border-[#E7E5E4] text-xs font-medium text-stone-500">
+              <thead className="bg-[#F7F3EC] border-b border-[#E4DACE] text-xs font-semibold text-[#827A70] uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3">Document</th>
-                  <th className="px-4 py-3">Project</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-5 py-3.5">Document</th>
+                  <th className="px-4 py-3.5">Project</th>
+                  <th className="px-4 py-3.5">Date</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E4]">
+              <tbody className="divide-y divide-[#E4DACE]">
                 {docs.map((doc) => (
                   <tr
                     key={doc.id}
                     onClick={() => void openDrawer(doc.id)}
-                    className="hover:bg-stone-50 cursor-pointer transition-colors"
+                    className="hover:bg-[#E8D2B5]/25 cursor-pointer transition-colors"
                   >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <FileText className="h-4 w-4 text-stone-400 shrink-0" />
-                        <div>
-                          <p className="font-medium text-stone-900">{doc.title}</p>
-                          <div className="flex items-center gap-2 text-xs text-stone-400">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="h-8 w-8 rounded-xl bg-[#E8D2B5]/50 border border-[#E4DACE] text-[#590907] flex items-center justify-center shrink-0">
+                          <FileText className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#292522]">{doc.title}</p>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#827A70] mt-0.5">
                             <span>{doc.source_type === "paste" ? "Pasted text" : doc.file_name}</span>
                             {doc.visibility === "admins_only" ? (
-                              <span className="inline-flex items-center gap-0.5 text-amber-700">
+                              <span className="inline-flex items-center gap-1 text-[#590907] font-medium">
                                 <Lock className="h-3 w-3" /> Admins only
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-0.5">
+                              <span className="inline-flex items-center gap-1">
                                 <Globe className="h-3 w-3" /> Org
                               </span>
                             )}
@@ -364,29 +383,32 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-stone-600">{doc.projects?.name || "—"}</td>
-                    <td className="px-4 py-3 text-stone-600">{doc.document_date || "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 text-[#292522] font-medium">
+                      {doc.projects?.name || <span className="text-[#827A70] font-normal">—</span>}
+                    </td>
+                    <td className="px-4 py-3.5 text-[#827A70]">{doc.document_date || "—"}</td>
+                    <td className="px-4 py-3.5">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${
-                          STATUS_BADGE[doc.status] || "bg-stone-100 text-stone-700"
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${
+                          STATUS_BADGE[doc.status] || "bg-[#F7F3EC] text-[#827A70] border-[#E4DACE]"
                         }`}
                       >
                         {["queued", "reading", "indexing", "analyzing"].includes(doc.status) && (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3 w-3 animate-spin text-[#590907]" />
                         )}
                         {doc.status}
                       </span>
                       {doc.status === "failed" && doc.error_message && (
-                        <p className="text-xs text-red-600 mt-1 max-w-xs truncate" title={doc.error_message}>
+                        <p className="text-xs text-[#590907] mt-1 max-w-xs truncate" title={doc.error_message}>
                           {doc.error_message}
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <button
-                        onClick={() => void handleDelete(doc)}
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        type="button"
+                        onClick={() => setDocToDelete(doc)}
+                        className="p-2 rounded-xl text-[#827A70] hover:text-[#590907] hover:bg-[#590907]/10 transition-colors cursor-pointer"
                         aria-label={`Delete ${doc.title}`}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -398,45 +420,34 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
             </table>
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* Side Drawer Preview */}
-      {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-black/20" onClick={() => setSelectedDoc(null)} />
-          <div className="relative w-full max-w-xl bg-white border-l border-[#E7E5E4] h-full overflow-y-auto p-6 space-y-6 z-10">
-            <div className="flex items-start justify-between gap-4 border-b border-[#E7E5E4] pb-4">
-              <div>
-                <h2 className="text-lg font-semibold text-stone-900">{selectedDoc.document.title}</h2>
-                <p className="text-xs text-stone-500 mt-1">
-                  {selectedDoc.document.projects?.name || "General"} · {selectedDoc.document.document_date || "No date"}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedDoc(null)}
-                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
+      <SideDrawer
+        open={Boolean(selectedDoc)}
+        onClose={() => setSelectedDoc(null)}
+        eyebrow={selectedDoc?.document.projects?.name || "General Knowledge"}
+        title={selectedDoc?.document.title || ""}
+        subtitle={`Document date: ${selectedDoc?.document.document_date || "Not specified"}`}
+      >
+        {selectedDoc && (
+          <div className="space-y-6">
             {selectedDoc.document.summary && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Summary</h3>
-                <p className="text-sm text-stone-700 leading-relaxed">{selectedDoc.document.summary}</p>
+              <div className="rounded-2xl bg-[#E8D2B5]/30 border border-[#E4DACE] p-4 space-y-1.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#590907]">Summary</h3>
+                <p className="text-sm text-[#292522] leading-relaxed">{selectedDoc.document.summary}</p>
               </div>
             )}
 
             {selectedDoc.decisions.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#827A70]">
                   Extracted Decisions ({selectedDoc.decisions.length})
                 </h3>
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {selectedDoc.decisions.map((d) => (
-                    <li key={d.id} className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3 text-sm">
-                      <p className="font-medium text-stone-900">{d.decision_text}</p>
-                      {d.rationale && <p className="text-xs text-stone-600 mt-1">Why: {d.rationale}</p>}
+                    <li key={d.id} className="rounded-xl bg-[#F7F3EC] border border-[#E4DACE] p-3.5 text-sm">
+                      <p className="font-medium text-[#292522]">{d.decision_text}</p>
+                      {d.rationale && <p className="text-xs text-[#827A70] mt-1">Why: {d.rationale}</p>}
                     </li>
                   ))}
                 </ul>
@@ -444,15 +455,17 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
             )}
 
             {selectedDoc.problems.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#827A70]">
                   Extracted Problems ({selectedDoc.problems.length})
                 </h3>
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {selectedDoc.problems.map((p) => (
-                    <li key={p.id} className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3 text-sm">
-                      <p className="font-medium text-stone-900">{p.description}</p>
-                      {p.solution && <p className="text-xs text-emerald-700 mt-1">Solution: {p.solution}</p>}
+                    <li key={p.id} className="rounded-xl bg-[#F7F3EC] border border-[#E4DACE] p-3.5 text-sm space-y-1">
+                      <p className="font-medium text-[#292522]">{p.description}</p>
+                      {p.solution && (
+                        <p className="text-xs text-[#590907] font-medium">Solution: {p.solution}</p>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -460,39 +473,56 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
             )}
 
             {selectedDoc.chunks.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                    Content Preview ({selectedDoc.chunks[activePageIdx]?.page_label})
-                  </h3>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#827A70]">
+                      Content Preview
+                    </h3>
+                    <Badge variant="cream">{selectedDoc.chunks[activePageIdx]?.page_label}</Badge>
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <button
+                      type="button"
                       disabled={activePageIdx === 0}
                       onClick={() => setActivePageIdx((i) => Math.max(0, i - 1))}
-                      className="px-2 py-1 text-xs rounded-lg border border-[#E7E5E4] disabled:opacity-40"
+                      className="p-1.5 rounded-lg border border-[#E4DACE] bg-[#FCF9F4] text-[#292522] disabled:opacity-40 cursor-pointer"
+                      aria-label="Previous chunk"
                     >
-                      Prev
+                      <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    <span className="text-xs text-stone-500">
+                    <span className="text-xs font-medium text-[#827A70] px-1">
                       {activePageIdx + 1} / {selectedDoc.chunks.length}
                     </span>
                     <button
+                      type="button"
                       disabled={activePageIdx >= selectedDoc.chunks.length - 1}
                       onClick={() => setActivePageIdx((i) => Math.min(selectedDoc.chunks.length - 1, i + 1))}
-                      className="px-2 py-1 text-xs rounded-lg border border-[#E7E5E4] disabled:opacity-40"
+                      className="p-1.5 rounded-lg border border-[#E4DACE] bg-[#FCF9F4] text-[#292522] disabled:opacity-40 cursor-pointer"
+                      aria-label="Next chunk"
                     >
-                      Next
+                      <ChevronRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF9] p-4 text-xs text-stone-700 whitespace-pre-wrap leading-relaxed">
+                <div className="rounded-2xl border border-[#E4DACE] bg-[#F7F3EC] p-4 text-xs text-[#292522] whitespace-pre-wrap leading-relaxed">
                   {selectedDoc.chunks[activePageIdx]?.text}
                 </div>
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </SideDrawer>
+
+      <ConfirmModal
+        open={Boolean(docToDelete)}
+        title="Delete document?"
+        description={`Remove "${docToDelete?.title || ""}" along with all its indexed chunks, extracted decisions, and problems? This action cannot be undone.`}
+        confirmLabel="Delete document"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDocToDelete(null)}
+      />
     </div>
   );
 }

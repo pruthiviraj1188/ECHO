@@ -1,6 +1,6 @@
 # Project Echo — The Memory That Never Forgets
 
-An AI-powered Organizational Memory System built for **TRIVORA 2026**. Echo ingests documents, meeting transcripts, emails, and cloud files into a centralized, searchable memory—answering questions with verified citations, tracking how decisions and technologies evolve over time, detecting contradictions, mapping a Living Knowledge Graph, and proactively surfacing forgotten historical solutions before you ask.
+An AI-powered **Organizational Memory System** built for **TRIVORA 2026**. Echo ingests documents, meeting transcripts, emails, and cloud files into a centralized, searchable memory—answering questions with verified citations, tracking how decisions and technologies evolve over time, detecting contradictions, mapping a Living Knowledge Graph, and proactively surfacing forgotten historical solutions before you ask.
 
 ---
 
@@ -8,8 +8,10 @@ An AI-powered Organizational Memory System built for **TRIVORA 2026**. Echo inge
 
 ```mermaid
 flowchart TB
-  subgraph Client["Frontend (React + Vite + TypeScript + Tailwind)"]
+  subgraph Client["Frontend (React 19 + Vite + TypeScript + Tailwind CSS v4)"]
     UI["5-View Workspace: Home · Knowledge · Ask Echo · Discoveries · Insights"]
+    Sphere["Ask Echo + Living Memory Sphere (SVG Reactive Core)"]
+    Timeline["Insights: Liquid Glass Scroll Timeline · Conflicts · Analytics"]
     GraphUI["Living Knowledge Graph (react-force-graph-2d) & OAuth Connectors"]
     AuthUI["Supabase Auth Login (Demo Admin & Demo Member)"]
   end
@@ -43,28 +45,32 @@ flowchart TB
   ConnSvc -->|OAuth 2.0 + Gmail/Drive API| Ingest
 ```
 
-### Core Subsystems
+---
 
-1. **Ingestion & Single-Pass Extraction (`backend/app/services/ingestion_service.py`, `text_processor.py`, `extraction_service.py`)**
-   - Accepts multi-file uploads (`PDF`, `DOCX`, `TXT`, `MD`), pasted text/transcripts, and synced **Gmail / Google Drive** items.
+## Key Features
+
+### Frontend Experience (`frontend/`)
+- **Organizational Overview (`HomePage.tsx`):** Balanced, equal-height 4-card metrics grid, full-width 3-column **New Discoveries** showcase, and aligned 50:50 **Recent Decisions** and **Recent Activity** panels.
+- **Ask Echo + Living Memory Sphere (`AskPage.tsx`, `LivingMemorySphere.tsx`):** Citation-grounded conversational Q&A featuring a high-contrast, reactive SVG Living Memory Sphere (`idle`, `thinking`, `generating`, `completed`, `error` states), suggested starter questions, conversation history, and interactive `[n]` source citations.
+- **Insights Workspace (`InsightsPage.tsx`):**
+  - **Scroll-Activated Liquid Glass Timeline (`ScrollTimeline.tsx`):** Bidirectional scroll-tracked milestones with frosted glass elevation, synchronized burgundy dot illumination, and progress rail.
+  - **Contradiction Detection:** Side-by-side comparison of older vs. newer conflicting statements with both records preserved.
+  - **Living Knowledge Graph (`ConnectionsTab.tsx`):** Interactive `react-force-graph-2d` canvas, `Graph | List` toggle, type/project filters, `As of` time-travel slider, entity history drawer, and **Gmail / Google Drive** connectors.
+  - **Analytics:** Recharts visualizations for knowledge added over time, top projects/topics, discovery usefulness, and unanswered information gaps.
+- **Knowledge Base & Discoveries (`KnowledgePage.tsx`, `DiscoveriesPage.tsx`):** Multi-file upload (`PDF`, `DOCX`, `TXT`, `MD`), pasted text ingestion, role-scoped access, and proactive/manual problem-to-solution matching.
+
+### Backend Subsystems (`backend/`)
+1. **Ingestion & Single-Pass Extraction (`ingestion_service.py`, `text_processor.py`, `extraction_service.py`)**
    - Deduplicates by SHA-256 `content_hash`, sanitizes untrusted text against prompt-injection patterns, and chunks by page/heading structure (~500–800 tokens).
    - Batch-embeds chunks with `gemini-embedding-001` (`768` dimensions, L2-normalized) into `pgvector` HNSW indexes.
    - Runs a single schema-enforced Gemini call (`DocumentExtractionResult`) to populate `decisions`, `problems`, `historical_events`, `facts`, `entities`, and `relationships`.
-
-2. **Forgotten Knowledge Discovery (`backend/app/services/discovery_service.py`)**
-   - **Trigger A (Automatic):** At ingestion, each extracted problem is matched against historical problems and chunks across other projects/dates.
-   - **Trigger B (Manual):** Users describe current problems on the **Discoveries** page (multi-problem inputs are split into individual cards).
-   - Outputs plain-English cards (*What happened before*, *What fixed it* starting with *"Previously documented approach to consider:"*, *Why it may help*, *What may be different*) with source links and `Useful` / `Not relevant` feedback.
-
-3. **Living Knowledge Graph & Relationship Intelligence (`backend/app/services/graph_service.py`, `backend/app/api/graph.py`)**
-   - **Non-destructive Entity Resolution:** Normalizes names/versions (e.g., `PostgreSQL 15` ↔ `Postgres 15`), merges aliases, and flags ambiguous people/project names in `entity_merge_candidates` for admin review instead of auto-merging.
-   - **Verifiable Evidence & Chronological Supersession:** Rejects extracted relationships whose quote cannot be verified in source chunks (`verify_quote_in_chunks()`). Orders exclusive transitions (e.g. `USES_TECHNOLOGY`) by `document_date`—not upload order—marking older records `superseded` with `valid_to` while preserving full history.
-   - **Inference Pass:** Computes cross-project `SIMILAR_TO`, `POTENTIALLY_RELEVANT_TO`, and `RELATED_PROJECT` edges, always labelled `Inferred`.
-   - **Connections UI (`frontend/src/components/ConnectionsTab.tsx`):** Interactive `react-force-graph-2d` canvas + `Graph | List` toggle, type/project filters, `As of` time-travel slider, entity history drawer, and **Gmail / Google Drive** data source connectors.
-
-4. **Ask Echo Grounded RAG (`backend/app/services/rag_service.py`)**
-   - Rewrites follow-up questions in conversation context, expands 1–2 hops through the Knowledge Graph (`_expand_graph_context`), and retrieves top-12 chunks via `match_chunks` filtered by `org_id` and user role (`admin` vs `member`).
-   - Separates **From the documents** from **Echo's interpretation** (omitting interpretation when no unstated inference is needed), validates every `[n]` citation against retrieved chunks, and logs low-evidence queries to `unanswered_questions`.
+2. **Forgotten Knowledge Discovery (`discovery_service.py`)**
+   - **Trigger A (Automatic):** Matches newly extracted problems against historical problems and chunks across other projects/dates.
+   - **Trigger B (Manual):** Splits multi-problem user inputs into individual discovery cards with source links and `Useful` / `Not relevant` feedback.
+3. **Living Knowledge Graph (`graph_service.py`, `api/graph.py`)**
+   - Non-destructive entity resolution with `entity_merge_candidates` admin review, quote-verified relationship extraction, chronological `document_date` supersession, and cross-project inference passes.
+4. **Ask Echo Grounded RAG (`rag_service.py`)**
+   - Contextual query rewriting, 1–2 hop graph expansion, top-12 `match_chunks` retrieval filtered by `org_id` and role (`admin` vs `member`), citation verification, and `unanswered_questions` gap logging.
 
 ---
 
@@ -83,8 +89,9 @@ ECHO/
 │   └── requirements.txt
 ├── frontend/
 │   └── src/
-│       ├── components/     # Layout, LoginPage, Toast, ConnectionsTab (Graph + Gmail/Drive)
+│       ├── components/     # Layout, LoginPage, Toast, LivingMemorySphere, ScrollTimeline, ConnectionsTab, ui/, spatial/
 │       ├── pages/          # HomePage, KnowledgePage, AskPage, DiscoveriesPage, InsightsPage
+│       ├── styles/         # tokens.css (ECHO editorial design tokens)
 │       ├── lib/            # api.ts, supabase.ts
 │       └── types/          # echo.ts
 ├── supabase/
@@ -105,7 +112,7 @@ ECHO/
 - **Google Gemini API key**
 - *(Optional)* **Google OAuth Client ID & Secret** for Gmail & Google Drive sync
 
-Copy the templates:
+Copy the environment templates:
 - `backend/.env.example` → `backend/.env`
 - `frontend/.env.example` → `frontend/.env`
 
@@ -130,6 +137,7 @@ Copy the templates:
 4. **Start Frontend:**
    ```bash
    cd frontend
+   npm install
    npm run dev -- --port 5174
    ```
 5. Open `http://localhost:5174` and click **Sign in with Demo ID (Admin)**.
@@ -155,6 +163,7 @@ cd backend && .venv/bin/python ../evaluation/graph_eval.py
 ---
 
 ## Documentation
+
 - [Architecture Details](docs/ARCHITECTURE.md)
 - [AI Implementation](docs/AI_IMPLEMENTATION.md)
 - [Evaluation Results](docs/EVALUATION.md)

@@ -31,23 +31,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
+      <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-sm bg-white ${
-              t.type === "error" ? "border-red-200 text-red-800" : "border-emerald-200 text-emerald-800"
+            role="status"
+            style={{ boxShadow: "var(--shadow-modal)" }}
+            className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm bg-[#FCF9F4] animate-toast-enter ${
+              t.type === "error"
+                ? "border-[#590907]/30 text-[#590907]"
+                : "border-[#A5A79B]/60 text-[#292522]"
             }`}
           >
             {t.type === "error" ? (
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#590907]" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#590907]" />
             )}
-            <span className="flex-1">{t.text}</span>
+            <span className="flex-1 leading-snug font-medium text-xs sm:text-sm">{t.text}</span>
             <button
               onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-              className="text-stone-400 hover:text-stone-600"
+              className="text-[#827A70] hover:text-[#292522] transition-colors cursor-pointer"
               aria-label="Dismiss notification"
             >
               <X className="h-4 w-4" />

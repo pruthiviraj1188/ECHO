@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Lightbulb, ThumbsUp, ThumbsDown, Loader2, Search, ChevronDown, ChevronUp, FileText } from "lucide-react";
+import {
+  Lightbulb,
+  ThumbsUp,
+  ThumbsDown,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+} from "lucide-react";
 import { apiRequest } from "../lib/api";
 import type { DiscoveryItem } from "../types/echo";
 import { useToast } from "../components/Toast";
+import { Badge, Button, Card, EmptyState, PageHeader, Textarea } from "../components/ui";
 
 function cleanCardText(text: string, maxChars = 300): string {
   const cleaned = (text || "")
@@ -89,120 +98,110 @@ export function DiscoveriesPage({ token }: { token: string }) {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Forgotten Knowledge</h1>
-        <p className="text-sm text-stone-500 mt-1">
-          Helpful past solutions surfaced automatically when new documents arrive, or when you describe a current problem.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Proactive Recall"
+        title="Forgotten Knowledge"
+        description="Helpful past solutions surfaced automatically when new documents arrive, or when you describe a current problem."
+      />
 
-      {/* Trigger B: Manual Problem Input */}
-      <form onSubmit={handleManualSearch} className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-3">
-        <label htmlFor="problem-box" className="block text-sm font-semibold text-stone-900">
-          Describe a problem you&apos;re facing
-        </label>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <textarea
-            id="problem-box"
-            rows={2}
-            required
-            minLength={10}
-            value={problemInput}
-            onChange={(e) => setProblemInput(e.target.value)}
-            placeholder="e.g., Our product listing API is slow under load, with high database CPU…"
-            className="flex-1 rounded-xl border border-[#E7E5E4] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5]"
-          />
-          <button
-            type="submit"
-            disabled={searching}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-medium px-4 py-2.5 transition-colors disabled:opacity-50 self-start sm:self-stretch"
-          >
-            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Find past approaches
-          </button>
-        </div>
-      </form>
+      <Card>
+        <form onSubmit={handleManualSearch} className="space-y-3.5">
+          <label htmlFor="problem-box" className="block text-sm font-semibold text-[#292522]">
+            Describe a problem you&apos;re facing
+          </label>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Textarea
+              id="problem-box"
+              rows={2}
+              required
+              minLength={10}
+              value={problemInput}
+              onChange={(e) => setProblemInput(e.target.value)}
+              placeholder="e.g., Our product listing API is slow under load, with high database CPU…"
+              className="flex-1"
+            />
+            <Button
+              type="submit"
+              loading={searching}
+              icon={<Search className="h-4 w-4" />}
+              className="self-start sm:self-stretch shrink-0"
+            >
+              Find past approaches
+            </Button>
+          </div>
+        </form>
+      </Card>
 
-      {/* Discovery Story Cards */}
       {loading ? (
-        <div className="p-8 text-center text-sm text-stone-500">Loading discoveries…</div>
+        <div className="p-10 text-center text-sm text-[#827A70]">Loading discoveries…</div>
       ) : items.length === 0 ? (
-        <div className="bg-white border border-[#E7E5E4] rounded-2xl p-10 text-center space-y-2">
-          <Lightbulb className="h-6 w-6 text-stone-400 mx-auto" />
-          <p className="text-sm font-medium text-stone-800">No discoveries surfaced yet</p>
-          <p className="text-xs text-stone-500">
-            Upload a project report or describe a problem above to see relevant past approaches.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Lightbulb className="h-5 w-5" />}
+          title="No discoveries surfaced yet"
+          description="Upload a project report or describe a problem above to see relevant past approaches."
+        />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {items.map((d) => {
             const showDetails = Boolean(expandedDetails[d.id]);
             const docSearch = extractDocSearchTerm(d.historical_source_label);
             return (
-              <article key={d.id} className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-4">
+              <article key={d.id} className="echo-card p-6 sm:p-7 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
+                  <Badge
+                    variant={d.relevance_label === "High" ? "burgundy" : "sage"}
                     title={`Relevance score: ${d.relevance_score}`}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      d.relevance_label === "High"
-                        ? "bg-indigo-50 text-[#4F46E5]"
-                        : "bg-stone-100 text-stone-700"
-                    }`}
                   >
                     {d.relevance_label} relevance
-                  </span>
-                  <span className="text-xs text-stone-400">
+                  </Badge>
+                  <span className="text-xs font-medium text-[#827A70]">
                     {new Date(d.created_at).toLocaleDateString()}
                   </span>
                 </div>
 
-                {/* Your current issue (concise plain English) */}
-                <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-4 space-y-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                <div className="rounded-2xl bg-[#F7F3EC] border border-[#E4DACE] p-4 space-y-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#827A70]">
                     Your current issue
                   </span>
-                  <p className="text-sm text-stone-900 font-medium">
+                  <p className="text-sm text-[#292522] font-semibold leading-relaxed">
                     {cleanCardText(d.current_issue_text, 300)}
                   </p>
                 </div>
 
-                {/* 4 Simple Plain-English Sections */}
-                <div className="grid gap-3 md:grid-cols-2 text-sm">
-                  <div className="rounded-xl border border-[#E7E5E4] p-4 space-y-1">
-                    <span className="text-xs font-semibold text-stone-800">What happened before</span>
-                    <p className="text-sm text-stone-700 leading-relaxed">
+                <div className="grid gap-3.5 md:grid-cols-2 text-sm">
+                  <div className="rounded-2xl border border-[#E4DACE] bg-[#FCF9F4] p-4 space-y-1.5">
+                    <span className="text-xs font-semibold text-[#292522]">What happened before</span>
+                    <p className="text-sm text-[#827A70] leading-relaxed">
                       {cleanCardText(d.historical_issue_text, 300)}
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-indigo-50/40 border border-indigo-100 p-4 space-y-1">
-                    <span className="text-xs font-semibold text-[#4F46E5]">What fixed it</span>
-                    <p className="text-sm text-stone-900 leading-relaxed">
+                  <div className="rounded-2xl bg-[#E8D2B5]/38 border border-[#D4C5B4] p-4 space-y-1.5">
+                    <span className="text-xs font-semibold text-[#590907]">What fixed it</span>
+                    <p className="text-sm text-[#292522] font-medium leading-relaxed">
                       {cleanCardText(d.historical_solution_text, 450)}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#E7E5E4] p-4 space-y-1">
-                    <span className="text-xs font-semibold text-stone-800">Why it may help</span>
-                    <p className="text-xs text-stone-700 leading-relaxed">
+                  <div className="rounded-2xl border border-[#E4DACE] bg-[#FCF9F4] p-4 space-y-1.5">
+                    <span className="text-xs font-semibold text-[#292522]">Why it may help</span>
+                    <p className="text-xs text-[#827A70] leading-relaxed">
                       {cleanCardText(d.explanation, 260)}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#E7E5E4] p-4 space-y-1">
-                    <span className="text-xs font-semibold text-stone-800">What may be different</span>
-                    <p className="text-xs text-stone-700 leading-relaxed">
+                  <div className="rounded-2xl border border-[#E4DACE] bg-[#FCF9F4] p-4 space-y-1.5">
+                    <span className="text-xs font-semibold text-[#292522]">What may be different</span>
+                    <p className="text-xs text-[#827A70] leading-relaxed">
                       {cleanCardText(d.differences, 260)}
                     </p>
                   </div>
                 </div>
 
-                {/* Source Link & Collapsible Connection Details */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <Link
                     to={`/knowledge?search=${encodeURIComponent(docSearch)}`}
-                    className="inline-flex items-center gap-1.5 text-[#4F46E5] hover:underline"
+                    className="inline-flex items-center gap-1.5 font-medium text-[#590907] hover:underline"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     Source: {d.historical_source_label || "Historical document"}
@@ -213,7 +212,7 @@ export function DiscoveriesPage({ token }: { token: string }) {
                     onClick={() =>
                       setExpandedDetails((prev) => ({ ...prev, [d.id]: !prev[d.id] }))
                     }
-                    className="inline-flex items-center gap-1 text-stone-500 hover:text-stone-800 font-medium"
+                    className="inline-flex items-center gap-1 text-[#827A70] hover:text-[#292522] font-medium cursor-pointer"
                   >
                     {showDetails ? (
                       <>
@@ -228,42 +227,44 @@ export function DiscoveriesPage({ token }: { token: string }) {
                 </div>
 
                 {showDetails && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-600 bg-[#FAFAF9] border border-[#E7E5E4] rounded-xl p-3">
-                    <span className="font-medium text-stone-500 mr-1">How these are connected:</span>
-                    <span className="px-2 py-0.5 rounded-md bg-white border border-[#E7E5E4] truncate max-w-[180px]">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#292522] bg-[#F7F3EC] border border-[#E4DACE] rounded-2xl p-3.5 animate-page-enter">
+                    <span className="font-semibold text-[#827A70] mr-1">How these are connected:</span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F4] border border-[#E4DACE] truncate max-w-[190px]">
                       {d.current_source_label || "Current issue"}
                     </span>
-                    <span className="text-[#4F46E5]">→ similar problem (inferred) →</span>
-                    <span className="px-2 py-0.5 rounded-md bg-white border border-[#E7E5E4] truncate max-w-[180px]">
+                    <span className="text-[#590907] font-medium">→ similar problem (inferred) →</span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F4] border border-[#E4DACE] truncate max-w-[190px]">
                       {d.historical_source_label || "Past issue"}
                     </span>
-                    <span className="text-[#4F46E5]">→ solved by →</span>
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-[#4F46E5] border border-indigo-200 truncate max-w-[180px]">
+                    <span className="text-[#590907] font-medium">→ solved by →</span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#E8D2B5]/60 text-[#590907] font-medium border border-[#D4C5B4] truncate max-w-[190px]">
                       {cleanCardText(d.historical_solution_text, 60)}
                     </span>
                   </div>
                 )}
 
-                <div className="pt-3 border-t border-[#E7E5E4] flex items-center justify-between">
-                  <span className="text-xs text-stone-500">Was this helpful?</span>
+                <div className="pt-3.5 border-t border-[#E4DACE] flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-medium text-[#827A70]">Was this helpful?</span>
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => void submitFeedback(d.id, "useful")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all duration-150 cursor-pointer ${
                         d.feedback === "useful"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                          : "border-[#E7E5E4] text-stone-600 hover:bg-stone-50"
+                          ? "bg-[#590907] border-[#590907] text-[#FCF9F4]"
+                          : "border-[#E4DACE] bg-[#FCF9F4] text-[#292522] hover:bg-[#E8D2B5]/40"
                       }`}
                     >
                       <ThumbsUp className="h-3.5 w-3.5" />
                       Useful
                     </button>
                     <button
+                      type="button"
                       onClick={() => void submitFeedback(d.id, "not_relevant")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all duration-150 cursor-pointer ${
                         d.feedback === "not_relevant"
-                          ? "bg-red-50 border-red-200 text-red-700"
-                          : "border-[#E7E5E4] text-stone-600 hover:bg-stone-50"
+                          ? "bg-[#A5A79B]/35 border-[#A5A79B] text-[#292522]"
+                          : "border-[#E4DACE] bg-[#FCF9F4] text-[#827A70] hover:text-[#292522] hover:bg-[#E8D2B5]/40"
                       }`}
                     >
                       <ThumbsDown className="h-3.5 w-3.5" />

@@ -1,9 +1,656 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 
 @layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--echo-bg);
+    color: var(--echo-charcoal);
+    scroll-behavior: smooth;
+  }
+
   body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #FAFAF9;
-    color: #1C1917;
+    font-family: var(--font-sans);
+    background-color: var(--echo-bg);
+    color: var(--echo-charcoal);
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--echo-burgundy);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.echo-card {
+  background-color: var(--echo-surface);
+  border: 1px solid var(--echo-border);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--duration-standard) var(--ease-editorial),
+    box-shadow var(--duration-standard) var(--ease-editorial),
+    border-color var(--duration-standard) var(--ease-editorial),
+    background-color var(--duration-standard) var(--ease-editorial);
+}
+
+.echo-card-interactive {
+  background-color: var(--echo-surface);
+  border: 1px solid var(--echo-border);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--duration-standard) var(--ease-editorial),
+    box-shadow var(--duration-standard) var(--ease-editorial),
+    border-color var(--duration-standard) var(--ease-editorial),
+    background-color var(--duration-standard) var(--ease-editorial);
+}
+
+.echo-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--echo-border-strong);
+  background-color: var(--echo-surface-elevated);
+}
+
+.echo-card-interactive:active {
+  transform: translateY(0px) scale(0.996);
+}
+
+.echo-btn-primary {
+  background: linear-gradient(180deg, #680C09 0%, #590907 100%);
+  color: #FCF9F4;
+  border: 1px solid #4A0705;
+  box-shadow: var(--shadow-burgundy);
+  transition:
+    transform var(--duration-micro) var(--ease-editorial),
+    box-shadow var(--duration-micro) var(--ease-editorial),
+    background var(--duration-micro) var(--ease-editorial),
+    opacity var(--duration-micro) ease;
+}
+
+.echo-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #590907 0%, #440605 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -4px rgba(89, 9, 7, 0.34), 0 3px 6px -1px rgba(89, 9, 7, 0.16);
+}
+
+.echo-btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.985);
+  box-shadow: 0 2px 8px -2px rgba(89, 9, 7, 0.25);
+}
+
+.echo-btn-secondary {
+  background-color: var(--echo-surface-elevated);
+  color: var(--echo-charcoal);
+  border: 1px solid var(--echo-border);
+  box-shadow: 0 1px 2px rgba(41, 37, 34, 0.03);
+  transition:
+    transform var(--duration-micro) var(--ease-editorial),
+    background-color var(--duration-micro) var(--ease-editorial),
+    border-color var(--duration-micro) var(--ease-editorial);
+}
+
+.echo-btn-secondary:hover:not(:disabled) {
+  background-color: var(--echo-cream-soft);
+  border-color: var(--echo-border-strong);
+  transform: translateY(-0.5px);
+}
+
+.echo-btn-secondary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.echo-input {
+  background-color: var(--echo-surface-elevated);
+  border: 1px solid var(--echo-border);
+  color: var(--echo-charcoal);
+  transition:
+    border-color var(--duration-micro) var(--ease-editorial),
+    box-shadow var(--duration-micro) var(--ease-editorial),
+    background-color var(--duration-micro) var(--ease-editorial);
+}
+
+.echo-input::placeholder {
+  color: var(--echo-warm-grey);
+  opacity: 0.75;
+}
+
+.echo-input:focus {
+  outline: none;
+  background-color: #FFFFFF;
+  border-color: var(--echo-burgundy);
+  box-shadow: 0 0 0 3px var(--echo-burgundy-ring);
+}
+
+@keyframes echoPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes echoModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes echoDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes echoToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-page-enter {
+  animation: echoPageEnter var(--duration-page) var(--ease-editorial) both;
+}
+
+.animate-modal-enter {
+  animation: echoModalEnter 240ms var(--ease-editorial) both;
+}
+
+.animate-drawer-enter {
+  animation: echoDrawerEnter 260ms var(--ease-editorial) both;
+}
+
+.animate-toast-enter {
+  animation: echoToastEnter 220ms var(--ease-editorial) both;
+}
+
+.stagger-1 { animation-delay: 40ms; }
+.stagger-2 { animation-delay: 80ms; }
+.stagger-3 { animation-delay: 120ms; }
+.stagger-4 { animation-delay: 160ms; }
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(130, 122, 112, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(130, 122, 112, 0.42);
+}
+
+
+/* ==========================================================================
+   ECHO — LIVING MEMORY SPHERE (Minimalist Jarvis-Inspired AI Intelligence)
+   GPU-composited transform & opacity choreography strictly in brand palette
+   ========================================================================== */
+
+@keyframes echoSphereBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes echoSphereGeneratingPulse {
+  0%, 100% {
+    transform: scale(1.01);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes echoSphereIdleFloat {
+  0%, 100% {
+    transform: scale(0.985);
+    opacity: 0.84;
+  }
+  50% {
+    transform: scale(1.005);
+    opacity: 0.90;
+  }
+}
+
+@keyframes echoAtmosphereBreathe {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.72;
+  }
+}
+
+@keyframes echoOrbitClockwise {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes echoOrbitCounterClockwise {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes echoParticleDriftA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(2.5px, -3px, 0px);
+    opacity: 0.92;
+  }
+}
+
+@keyframes echoParticleDriftB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate3d(-2.5px, 2.5px, 0px);
+    opacity: 0.85;
+  }
+}
+
+@keyframes echoNucleusGlow {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.52;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.88;
+  }
+}
+
+@keyframes echoStatusDotPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.echo-sphere-stage {
+  transition: transform 420ms var(--ease-editorial), opacity 360ms var(--ease-editorial);
+}
+
+.echo-sphere-atmosphere {
+  background: radial-gradient(
+    circle,
+    rgba(232, 210, 181, 0.52) 0%,
+    rgba(165, 167, 155, 0.16) 52%,
+    rgba(247, 243, 236, 0) 76%
+  );
+  transition: opacity 420ms var(--ease-editorial), transform 420ms var(--ease-editorial);
+}
+
+/* IDLE STATE — Small, stable, almost imperceptible ambient presence */
+.echo-sphere-wrapper[data-state="idle"] .echo-sphere-stage {
+  transform: scale(0.94);
+}
+.echo-sphere-wrapper[data-state="idle"] .echo-core-body {
+  animation: echoSphereIdleFloat 6s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="idle"] .echo-sphere-atmosphere {
+  opacity: 0.28;
+}
+.echo-sphere-wrapper[data-state="idle"] .echo-orbit-outer {
+  animation: echoOrbitClockwise 44s linear infinite;
+}
+.echo-sphere-wrapper[data-state="idle"] .echo-orbit-inner {
+  animation: echoOrbitCounterClockwise 54s linear infinite;
+}
+.echo-sphere-wrapper[data-state="idle"] .echo-particle {
+  opacity: 0.32;
+}
+
+/* THINKING STATE — 4s seamless breathing cycle (2s expand, 2s contract) */
+.echo-sphere-wrapper[data-state="thinking"] .echo-sphere-stage {
+  transform: scale(1);
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-core-body {
+  animation: echoSphereBreathe 4s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-sphere-atmosphere {
+  animation: echoAtmosphereBreathe 4s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-core-nucleus {
+  animation: echoNucleusGlow 4s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-orbit-outer {
+  animation: echoOrbitClockwise 22s linear infinite;
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-orbit-inner {
+  animation: echoOrbitCounterClockwise 28s linear infinite;
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-particle-1,
+.echo-sphere-wrapper[data-state="thinking"] .echo-particle-3,
+.echo-sphere-wrapper[data-state="thinking"] .echo-particle-5 {
+  animation: echoParticleDriftA 3.6s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="thinking"] .echo-particle-2,
+.echo-sphere-wrapper[data-state="thinking"] .echo-particle-4 {
+  animation: echoParticleDriftB 4.2s ease-in-out infinite;
+}
+
+/* GENERATING STATE — Active breathing with subtle internal light & orbital flow */
+.echo-sphere-wrapper[data-state="generating"] .echo-sphere-stage {
+  transform: scale(1.015);
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-core-body {
+  animation: echoSphereGeneratingPulse 3.6s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-sphere-atmosphere {
+  animation: echoAtmosphereBreathe 3.6s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-core-nucleus {
+  animation: echoNucleusGlow 2.8s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-orbit-outer {
+  animation: echoOrbitClockwise 16s linear infinite;
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-orbit-inner {
+  animation: echoOrbitCounterClockwise 20s linear infinite;
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-particle-1,
+.echo-sphere-wrapper[data-state="generating"] .echo-particle-3,
+.echo-sphere-wrapper[data-state="generating"] .echo-particle-5 {
+  animation: echoParticleDriftA 2.9s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="generating"] .echo-particle-2,
+.echo-sphere-wrapper[data-state="generating"] .echo-particle-4 {
+  animation: echoParticleDriftB 3.3s ease-in-out infinite;
+}
+
+/* COMPLETED STATE — Smooth settle back to calm idle luminosity */
+.echo-sphere-wrapper[data-state="completed"] .echo-sphere-stage {
+  transform: scale(0.95);
+}
+.echo-sphere-wrapper[data-state="completed"] .echo-core-body {
+  animation: echoSphereIdleFloat 6s ease-in-out infinite;
+}
+.echo-sphere-wrapper[data-state="completed"] .echo-sphere-atmosphere {
+  opacity: 0.30;
+}
+.echo-sphere-wrapper[data-state="completed"] .echo-orbit-outer {
+  animation: echoOrbitClockwise 44s linear infinite;
+}
+.echo-sphere-wrapper[data-state="completed"] .echo-orbit-inner {
+  animation: echoOrbitCounterClockwise 54s linear infinite;
+}
+.echo-sphere-wrapper[data-state="completed"] .echo-particle {
+  opacity: 0.34;
+  transition: opacity 500ms ease;
+}
+
+/* ERROR STATE — Restrained Deep Burgundy (#590907) stillness, zero harsh flashes */
+.echo-sphere-wrapper[data-state="error"] .echo-sphere-stage {
+  transform: scale(0.95);
+}
+.echo-sphere-wrapper[data-state="error"] .echo-sphere-atmosphere {
+  background: radial-gradient(
+    circle,
+    rgba(89, 9, 7, 0.22) 0%,
+    rgba(232, 210, 181, 0.12) 55%,
+    rgba(247, 243, 236, 0) 76%
+  );
+  opacity: 0.55;
+}
+.echo-sphere-wrapper[data-state="error"] .echo-particle {
+  opacity: 0.55;
+}
+
+.echo-status-dot {
+  animation: echoStatusDotPulse 2.4s ease-in-out infinite;
+}
+
+/* Pause animations automatically when scrolled out of viewport */
+.echo-sphere-wrapper[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* ============================================================================
+   Scroll-Activated Liquid Glass Timeline
+   ============================================================================ */
+
+@keyframes echoTimelineDotPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.echo-timeline-progress {
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(89, 9, 7, 0.38) 0%, #590907 100%);
+  transition: height 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.echo-timeline-dot {
+  position: absolute;
+  height: 12px;
+  width: 12px;
+  border-radius: 9999px;
+  background-color: #A5A79B;
+  box-shadow: 0 0 0 4px #FCF9F4;
+  transform: scale(0.92);
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echo-timeline-dot[data-active="true"] {
+  background-color: #590907;
+  transform: scale(1.22);
+  box-shadow:
+    0 0 0 4px #FCF9F4,
+    0 0 0 7px rgba(89, 9, 7, 0.16),
+    0 0 14px 2px rgba(89, 9, 7, 0.22);
+}
+
+.echo-timeline-dot[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(89, 9, 7, 0.45);
+  animation: echoTimelineDotPulse 1.5s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  pointer-events: none;
+}
+
+.echo-timeline-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 0.9rem 1.1rem;
+  transform-origin: left center;
+  background: linear-gradient(
+    135deg,
+    rgba(252, 249, 244, 0.62) 0%,
+    rgba(247, 243, 236, 0.46) 100%
+  );
+  backdrop-filter: blur(8px) saturate(110%);
+  -webkit-backdrop-filter: blur(8px) saturate(110%);
+  border: 1px solid rgba(228, 218, 206, 0.72);
+  box-shadow:
+    0 1px 4px -1px rgba(41, 37, 34, 0.03),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.55);
+  opacity: 0.80;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: transform, opacity;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Liquid Glass specular sheen layer */
+.echo-timeline-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.68) 44%,
+    rgba(232, 210, 181, 0.32) 56%,
+    transparent 82%
+  );
+  transform: translateX(-115%);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
+}
+
+/* Subtle liquid refraction rim highlight */
+.echo-timeline-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    120% 90% at 12% 0%,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(232, 210, 181, 0.16) 45%,
+    transparent 75%
+  );
+  opacity: 0.25;
+  pointer-events: none;
+  transition: opacity 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echo-timeline-card[data-active="true"] {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 249, 0.92) 0%,
+    rgba(232, 210, 181, 0.38) 52%,
+    rgba(252, 249, 244, 0.88) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-color: rgba(89, 9, 7, 0.28);
+  box-shadow:
+    0 16px 34px -10px rgba(41, 37, 34, 0.12),
+    0 6px 16px -4px rgba(89, 9, 7, 0.09),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 0 rgba(232, 210, 181, 0.48);
+  opacity: 1;
+  transform: translate3d(0, -5px, 0) scale(1.028);
+}
+
+.echo-timeline-card[data-active="true"]::before {
+  transform: translateX(115%);
+  opacity: 0.9;
+}
+
+.echo-timeline-card[data-active="true"]::after {
+  opacity: 0.85;
+}
+
+@media (max-width: 640px) {
+  .echo-timeline-card {
+    transform-origin: center center;
+    padding: 0.85rem 0.95rem;
+  }
+  .echo-timeline-card[data-active="true"] {
+    transform: translate3d(0, -4px, 0) scale(1.018);
+  }
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .echo-timeline-card[data-active="true"],
+  .echo-timeline-dot[data-active="true"] {
+    transform: none !important;
+  }
+  .echo-timeline-card::before,
+  .echo-timeline-dot::after {
+    display: none !important;
+  }
+  .echo-sphere-wrapper * {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

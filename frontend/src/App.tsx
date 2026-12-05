@@ -51,8 +51,8 @@ function AppShell() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF9] text-stone-500 gap-2 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F3EC] text-[#827A70] gap-2.5 text-sm font-medium">
+        <Loader2 className="h-4 w-4 animate-spin text-[#590907]" />
         Loading Echo…
       </div>
     );

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import ForceGraph2D from "react-force-graph-2d";
 import {
   Search,
   X,
@@ -18,20 +17,10 @@ import {
   Unplug,
 } from "lucide-react";
 import { apiRequest } from "../lib/api";
-import type { GraphEdge, GraphNode, GraphResponse, ProjectItem } from "../types/echo";
+import type { DocumentItem, GraphEdge, GraphNode, GraphResponse, ProjectItem } from "../types/echo";
 import { useToast } from "./Toast";
-
-const TYPE_COLORS: Record<string, string> = {
-  project: "#4F46E5",
-  person: "#0D9488",
-  team: "#0284C7",
-  problem: "#D97706",
-  solution: "#059669",
-  decision: "#7C3AED",
-  event: "#64748B",
-  technology: "#475569",
-  document: "#A8A29E",
-};
+import { Badge, Card, EmptyState, Input, Select, SideDrawer } from "./ui";
+import { HolographicFileNetwork3D } from "./spatial/HolographicFileNetwork3D";
 
 const FILTER_TYPES = [
   { id: "project", label: "Projects" },
@@ -48,6 +37,7 @@ export function ConnectionsTab({ token }: { token: string }) {
 
   const [graph, setGraph] = useState<GraphResponse>({ nodes: [], edges: [], restricted_count: 0 });
   const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -64,7 +54,6 @@ export function ConnectionsTab({ token }: { token: string }) {
   const [entityMentions, setEntityMentions] = useState<any[]>([]);
   const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null);
 
-  // External connectors (Gmail & Google Drive)
   const [oauthConfigured, setOauthConfigured] = useState(true);
   const [connectors, setConnectors] = useState<
     { provider: "gmail" | "google_drive"; status: string; account_email?: string | null; last_synced_at?: string | null }[]
@@ -132,12 +121,14 @@ export function ConnectionsTab({ token }: { token: string }) {
       qs.set("include_superseded", String(includeSuperseded));
       qs.set("limit", "120");
 
-      const [gRes, pRes] = await Promise.all([
+      const [gRes, pRes, dRes] = await Promise.all([
         apiRequest<GraphResponse>(`/api/graph?${qs.toString()}`, {}, token),
         apiRequest<ProjectItem[]>("/api/projects", {}, token),
+        apiRequest<DocumentItem[]>("/api/documents", {}, token),
       ]);
       setGraph(gRes);
       setProjects(pRes);
+      setDocuments(dRes);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to load knowledge graph", "error");
     } finally {
@@ -211,15 +202,6 @@ export function ConnectionsTab({ token }: { token: string }) {
     return map;
   }, [graph.nodes]);
 
-  const graphData = useMemo(
-    () => ({
-      nodes: graph.nodes.map((n) => ({ ...n })),
-      links: graph.edges.map((e) => ({ ...e })),
-    }),
-    [graph]
-  );
-
-  // Convert date slider (days back from today, max 730 days)
   const todayMs = Date.now();
   const sliderDays = Math.max(
     0,
@@ -228,17 +210,16 @@ export function ConnectionsTab({ token }: { token: string }) {
 
   return (
     <div className="space-y-4">
-      {/* External Data Sources: Gmail & Google Drive */}
-      <div className="bg-white border border-[#E7E5E4] rounded-2xl p-4 space-y-3">
+      <Card padding="sm" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-stone-900">Connected Data Sources</h3>
-            <p className="text-xs text-stone-500">
+            <h3 className="text-sm font-semibold text-[#292522]">Connected Data Sources</h3>
+            <p className="text-xs text-[#827A70]">
               Connect Gmail or Google Drive to automatically ingest emails and documents into Echo.
             </p>
           </div>
           {!oauthConfigured && (
-            <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+            <span className="text-[11px] text-[#590907] bg-[#E8D2B5]/55 border border-[#D4C5B4] rounded-xl px-2.5 py-1 font-medium">
               Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env to enable OAuth
             </span>
           )}
@@ -254,24 +235,26 @@ export function ConnectionsTab({ token }: { token: string }) {
             return (
               <div
                 key={id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E5E4] bg-[#FAFAF9] p-3.5"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[#E4DACE] bg-[#F7F3EC] p-3.5"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-9 w-9 rounded-xl bg-white border border-[#E7E5E4] text-[#4F46E5] flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-[#FCF9F4] border border-[#E4DACE] text-[#590907] flex items-center justify-center shrink-0">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-stone-900">{title}</span>
+                      <span className="text-sm font-semibold text-[#292522]">{title}</span>
                       <span
-                        className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                          isConnected ? "bg-emerald-50 text-emerald-700" : "bg-stone-200 text-stone-600"
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                          isConnected
+                            ? "bg-[#A5A79B]/25 text-[#292522] border-[#A5A79B]/50"
+                            : "bg-[#FCF9F4] text-[#827A70] border-[#E4DACE]"
                         }`}
                       >
                         {isConnected ? "Connected" : "Not connected"}
                       </span>
                     </div>
-                    <p className="text-xs text-stone-500 truncate">
+                    <p className="text-xs text-[#827A70] truncate mt-0.5">
                       {isConnected ? conn?.account_email || "Connected account" : desc}
                     </p>
                   </div>
@@ -284,7 +267,7 @@ export function ConnectionsTab({ token }: { token: string }) {
                         type="button"
                         disabled={syncingProvider === id}
                         onClick={() => void handleSyncProvider(id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-medium disabled:opacity-50"
+                        className="echo-btn-primary inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw className={`h-3 w-3 ${syncingProvider === id ? "animate-spin" : ""}`} />
                         Sync
@@ -292,7 +275,7 @@ export function ConnectionsTab({ token }: { token: string }) {
                       <button
                         type="button"
                         onClick={() => void handleDisconnectProvider(id)}
-                        className="p-1.5 rounded-xl border border-[#E7E5E4] bg-white text-stone-500 hover:text-red-600"
+                        className="p-1.5 rounded-xl border border-[#E4DACE] bg-[#FCF9F4] text-[#827A70] hover:text-[#590907] hover:bg-[#590907]/10 transition-colors cursor-pointer"
                         title={`Disconnect ${title}`}
                       >
                         <Unplug className="h-3.5 w-3.5" />
@@ -302,7 +285,7 @@ export function ConnectionsTab({ token }: { token: string }) {
                     <button
                       type="button"
                       onClick={() => void handleConnectProvider(id)}
-                      className="px-3 py-1.5 rounded-xl border border-[#E7E5E4] bg-white hover:border-[#4F46E5] text-stone-800 text-xs font-medium transition-colors"
+                      className="echo-btn-secondary px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer"
                     >
                       Connect
                     </button>
@@ -312,10 +295,9 @@ export function ConnectionsTab({ token }: { token: string }) {
             );
           })}
         </div>
-      </div>
+      </Card>
 
-      {/* Controls Bar */}
-      <div className="bg-white border border-[#E7E5E4] rounded-2xl p-4 space-y-3">
+      <Card padding="sm" className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
             {FILTER_TYPES.map((ft) => {
@@ -323,15 +305,16 @@ export function ConnectionsTab({ token }: { token: string }) {
               return (
                 <button
                   key={ft.id}
+                  type="button"
                   onClick={() =>
                     setSelectedTypes((prev) =>
                       active ? prev.filter((x) => x !== ft.id) : [...prev, ft.id]
                     )
                   }
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all duration-150 cursor-pointer ${
                     active
-                      ? "bg-indigo-50 text-[#4F46E5] border-indigo-200"
-                      : "bg-white text-stone-600 border-[#E7E5E4] hover:bg-stone-50"
+                      ? "bg-[#590907] text-[#FCF9F4] border-[#590907]"
+                      : "bg-[#FCF9F4] text-[#827A70] border-[#E4DACE] hover:text-[#292522] hover:bg-[#E8D2B5]/35"
                   }`}
                 >
                   {ft.label}
@@ -341,20 +324,26 @@ export function ConnectionsTab({ token }: { token: string }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-xl border border-[#E7E5E4] p-0.5 bg-[#FAFAF9]">
+            <div className="inline-flex rounded-xl border border-[#E4DACE] p-0.5 bg-[#F7F3EC]">
               <button
+                type="button"
                 onClick={() => setViewMode("graph")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium ${
-                  viewMode === "graph" ? "bg-white text-stone-900 shadow-2xs" : "text-stone-500"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  viewMode === "graph"
+                    ? "bg-[#FCF9F4] text-[#590907] shadow-2xs border border-[#E4DACE]"
+                    : "text-[#827A70] hover:text-[#292522]"
                 }`}
               >
                 <Share2 className="h-3.5 w-3.5" />
                 Graph
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode("list")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium ${
-                  viewMode === "list" ? "bg-white text-stone-900 shadow-2xs" : "text-stone-500"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  viewMode === "list"
+                    ? "bg-[#FCF9F4] text-[#590907] shadow-2xs border border-[#E4DACE]"
+                    : "text-[#827A70] hover:text-[#292522]"
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
@@ -364,22 +353,22 @@ export function ConnectionsTab({ token }: { token: string }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E7E5E4]">
+        <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-[#E4DACE]">
           <form onSubmit={focusNodeBySearch} className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="h-3.5 w-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <Input
               type="text"
+              icon={<Search className="h-3.5 w-3.5" />}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Find node…"
-              className="w-full pl-8 pr-3 py-1.5 text-xs border border-[#E7E5E4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+              className="!py-1.5 !text-xs"
             />
           </form>
 
-          <select
+          <Select
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="rounded-xl border border-[#E7E5E4] px-3 py-1.5 text-xs bg-white"
+            className="!py-1.5 !text-xs"
           >
             <option value="">All projects</option>
             {projects.map((p) => (
@@ -387,35 +376,35 @@ export function ConnectionsTab({ token }: { token: string }) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#292522] cursor-pointer">
             <input
               type="checkbox"
               checked={includeInferred}
               onChange={(e) => setIncludeInferred(e.target.checked)}
-              className="rounded text-[#4F46E5]"
+              className="rounded accent-[#590907]"
             />
             Show inferred
           </label>
 
-          <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#292522] cursor-pointer">
             <input
               type="checkbox"
               checked={includeSuperseded}
               onChange={(e) => setIncludeSuperseded(e.target.checked)}
-              className="rounded text-[#4F46E5]"
+              className="rounded accent-[#590907]"
             />
             Show superseded
           </label>
 
-          <div className="flex items-center gap-2 text-xs text-stone-600 ml-auto">
+          <div className="flex items-center gap-2 text-xs text-[#292522] ml-auto">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={useAsOf}
                 onChange={(e) => setUseAsOf(e.target.checked)}
-                className="rounded text-[#4F46E5]"
+                className="rounded accent-[#590907]"
               />
               As of:
             </label>
@@ -430,286 +419,226 @@ export function ConnectionsTab({ token }: { token: string }) {
                 const d = new Date(todayMs - daysAgo * 86400000);
                 setAsOfDate(d.toISOString().slice(0, 10));
               }}
-              className="w-24 accent-[#4F46E5] disabled:opacity-40"
+              className="w-24 accent-[#590907] disabled:opacity-40"
             />
-            <span className="font-mono text-[11px] text-stone-700 w-20">
+            <span className="font-mono text-[11px] text-[#827A70] w-20">
               {useAsOf ? asOfDate : "Today"}
             </span>
           </div>
         </div>
-      </div>
+      </Card>
 
       {graph.restricted_count > 0 && (
-        <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
-          <Lock className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-2 text-xs text-[#590907] bg-[#E8D2B5]/50 border border-[#D4C5B4] rounded-2xl px-4 py-2.5 font-medium">
+          <Lock className="h-3.5 w-3.5 shrink-0" />
           {graph.restricted_count} restricted source{graph.restricted_count > 1 ? "s" : ""} hidden (admins only).
         </div>
       )}
 
-      {/* Main Content */}
       {loading ? (
-        <div className="bg-white border border-[#E7E5E4] rounded-2xl p-12 text-center text-sm text-stone-500">
-          Loading knowledge graph…
-        </div>
+        <Card className="p-12 text-center text-sm text-[#827A70]">Loading knowledge graph…</Card>
       ) : graph.nodes.length === 0 ? (
-        <div className="bg-white border border-[#E7E5E4] rounded-2xl p-12 text-center space-y-3">
-          <p className="text-sm font-medium text-stone-800">Not enough graph data yet</p>
-          <p className="text-xs text-stone-500">
-            Upload project reports or incident notes so Echo can map relationships.
-          </p>
-          <Link
-            to="/knowledge"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] text-white text-xs font-medium px-3.5 py-2"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add knowledge
-          </Link>
-        </div>
+        <EmptyState
+          icon={<Share2 className="h-5 w-5" />}
+          title="Not enough graph data yet"
+          description="Upload project reports or incident notes so Echo can extract entities and map relationships."
+          action={
+            <Link
+              to="/knowledge"
+              className="echo-btn-primary inline-flex items-center gap-1.5 rounded-xl text-xs font-medium px-3.5 py-2"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add knowledge
+            </Link>
+          }
+        />
       ) : viewMode === "graph" ? (
-        <div className="relative bg-white border border-[#E7E5E4] rounded-2xl overflow-hidden h-[520px]">
-          <ForceGraph2D
-            ref={fgRef}
-            graphData={graphData}
-            backgroundColor="#FFFFFF"
-            nodeRelSize={6}
-            nodeLabel={(n: any) => `${n.type}: ${n.label}`}
-            nodeColor={(n: any) => TYPE_COLORS[n.type] || "#78716C"}
-            nodeCanvasObject={(node: any, ctx, globalScale) => {
-              const label = node.label || "";
-              const fontSize = Math.max(10 / globalScale, 3.5);
-              ctx.font = `${fontSize}px Inter, sans-serif`;
-              ctx.fillStyle = TYPE_COLORS[node.type] || "#78716C";
-              ctx.beginPath();
-              ctx.arc(node.x, node.y, 5, 0, 2 * Math.PI, false);
-              ctx.fill();
-              ctx.fillStyle = "#1C1917";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "top";
-              ctx.fillText(label.slice(0, 26), node.x, node.y + 7);
-            }}
-            linkColor={(l: any) =>
-              l.status === "superseded"
-                ? "#D6D3D1"
-                : l.origin === "inferred"
-                ? "#6366F1"
-                : "#78716C"
-            }
-            linkLineDash={(l: any) => (l.origin === "inferred" ? [4, 4] : null)}
-            linkDirectionalArrowLength={4}
-            linkDirectionalArrowRelPos={1}
-            onNodeClick={(n: any) => void openNodeDrawer(n as GraphNode)}
-            onLinkClick={(l: any) => {
-              setSelectedNode(null);
-              const original = graph.edges.find((e) => e.id === l.id) || null;
-              setSelectedEdge(original);
-            }}
-          />
-
-          {/* Compact Legend */}
-          <div className="absolute bottom-3 left-3 bg-white/95 border border-[#E7E5E4] rounded-xl px-3 py-2 text-[11px] text-stone-600 flex flex-wrap items-center gap-3">
-            {Object.entries(TYPE_COLORS)
-              .slice(0, 6)
-              .map(([t, col]) => (
-                <span key={t} className="inline-flex items-center gap-1 capitalize">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: col }} />
-                  {t}
-                </span>
-              ))}
-            <span className="border-l border-[#E7E5E4] pl-2">Solid: Stated · Dashed: Inferred · Faded: Superseded</span>
-          </div>
-        </div>
+        <HolographicFileNetwork3D
+          nodes={graph.nodes}
+          edges={graph.edges}
+          documents={documents}
+          selectedNodeId={selectedNode?.id ?? null}
+          selectedEdgeId={selectedEdge?.id ?? null}
+          searchQuery={searchText}
+          activeTypeFilter={selectedTypes}
+          onSelectNode={(n) => void openNodeDrawer(n)}
+          onSelectEdge={(e) => {
+            setSelectedNode(null);
+            setSelectedEdge(e);
+          }}
+          onClearSelection={() => {
+            setSelectedNode(null);
+            setSelectedEdge(null);
+          }}
+        />
       ) : (
-        /* Accessible List View */
-        <div className="bg-white border border-[#E7E5E4] rounded-2xl overflow-hidden">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAFAF9] border-b border-[#E7E5E4] text-stone-500">
-              <tr>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Relationship</th>
-                <th className="px-4 py-3">Target</th>
-                <th className="px-4 py-3">Origin</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Dates</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E7E5E4]">
-              {graph.edges.map((e) => {
-                const src = nodeById[e.source];
-                const tgt = nodeById[e.target];
-                return (
-                  <tr
-                    key={e.id}
-                    onClick={() => {
-                      setSelectedNode(null);
-                      setSelectedEdge(e);
-                    }}
-                    className="hover:bg-stone-50 cursor-pointer"
-                  >
-                    <td className="px-4 py-2.5 font-medium text-stone-900">{src?.label || e.source}</td>
-                    <td className="px-4 py-2.5 font-mono text-[#4F46E5]">{e.type}</td>
-                    <td className="px-4 py-2.5 font-medium text-stone-900">{tgt?.label || e.target}</td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-full ${
-                          e.origin === "inferred"
-                            ? "bg-indigo-50 text-[#4F46E5]"
-                            : "bg-stone-100 text-stone-700"
-                        }`}
-                      >
-                        {e.origin === "inferred" ? "Inferred" : "Stated"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 capitalize text-stone-600">{e.status}</td>
-                    <td className="px-4 py-2.5 text-stone-500">
-                      {e.valid_from || "—"} {e.valid_to ? `→ ${e.valid_to}` : ""}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Card padding="none" className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F7F3EC] border-b border-[#E4DACE] text-[#827A70] uppercase tracking-wider">
+                <tr>
+                  <th className="px-4 py-3.5">Source</th>
+                  <th className="px-4 py-3.5">Relationship</th>
+                  <th className="px-4 py-3.5">Target</th>
+                  <th className="px-4 py-3.5">Origin</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-4 py-3.5">Dates</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4DACE]">
+                {graph.edges.map((e) => {
+                  const src = nodeById[e.source];
+                  const tgt = nodeById[e.target];
+                  return (
+                    <tr
+                      key={e.id}
+                      onClick={() => {
+                        setSelectedNode(null);
+                        setSelectedEdge(e);
+                      }}
+                      className="hover:bg-[#E8D2B5]/25 cursor-pointer transition-colors"
+                    >
+                      <td className="px-4 py-3 font-medium text-[#292522]">{src?.label || e.source}</td>
+                      <td className="px-4 py-3 font-mono text-[#590907] font-semibold">{e.type}</td>
+                      <td className="px-4 py-3 font-medium text-[#292522]">{tgt?.label || e.target}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant={e.origin === "inferred" ? "burgundy" : "sage"}>
+                          {e.origin === "inferred" ? "Inferred" : "Stated"}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 capitalize text-[#827A70]">{e.status}</td>
+                      <td className="px-4 py-3 text-[#827A70]">
+                        {e.valid_from || "—"} {e.valid_to ? `→ ${e.valid_to}` : ""}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
-      {/* Edge Detail Panel */}
       {selectedEdge && (
-        <div className="bg-white border border-[#E7E5E4] rounded-2xl p-5 space-y-3">
-          <div className="flex items-start justify-between">
+        <Card className="space-y-3.5 animate-modal-enter">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                    selectedEdge.origin === "inferred"
-                      ? "bg-indigo-50 text-[#4F46E5]"
-                      : "bg-stone-100 text-stone-700"
-                  }`}
-                >
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={selectedEdge.origin === "inferred" ? "burgundy" : "sage"}>
                   {selectedEdge.origin === "inferred" ? "Inferred" : "Stated"}
-                </span>
-                <span className="text-xs font-mono text-stone-600">{selectedEdge.type}</span>
-                <span className="text-xs text-stone-400">
+                </Badge>
+                <span className="text-xs font-mono font-semibold text-[#590907]">{selectedEdge.type}</span>
+                <span className="text-xs text-[#827A70]">
                   Confidence: {selectedEdge.confidence >= 0.78 ? "High" : "Medium"} ({selectedEdge.confidence})
                 </span>
               </div>
-              <p className="text-sm font-semibold text-stone-900 mt-1">
+              <p className="text-sm font-semibold text-[#292522] mt-1.5">
                 {nodeById[selectedEdge.source]?.label} → {nodeById[selectedEdge.target]?.label}
               </p>
             </div>
-            <button onClick={() => setSelectedEdge(null)} className="text-stone-400 hover:text-stone-700">
+            <button
+              type="button"
+              onClick={() => setSelectedEdge(null)}
+              aria-label="Close relationship details"
+              className="p-1.5 rounded-lg text-[#827A70] hover:text-[#292522] hover:bg-[#E8D2B5]/40 cursor-pointer"
+            >
               <X className="h-4 w-4" />
             </button>
           </div>
           {selectedEdge.explanation && (
-            <p className="text-xs text-stone-700">{selectedEdge.explanation}</p>
+            <p className="text-xs text-[#292522] leading-relaxed">{selectedEdge.explanation}</p>
           )}
           {selectedEdge.evidence?.length > 0 && (
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#827A70]">
                 Evidence
               </span>
               {selectedEdge.evidence.map((ev, i) => (
-                <div key={i} className="text-xs bg-[#FAFAF9] border border-[#E7E5E4] rounded-xl p-2.5">
-                  <p className="font-medium text-stone-800">
+                <div key={i} className="text-xs bg-[#F7F3EC] border border-[#E4DACE] rounded-xl p-3">
+                  <p className="font-semibold text-[#292522]">
                     {ev.document_name} · {ev.page_label}
                   </p>
-                  {ev.quote && <p className="text-stone-600 italic mt-0.5">&ldquo;{ev.quote}&rdquo;</p>}
+                  {ev.quote && <p className="text-[#827A70] italic mt-1">&ldquo;{ev.quote}&rdquo;</p>}
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
-      {/* Entity Side Drawer */}
-      {selectedNode && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-black/20" onClick={() => setSelectedNode(null)} />
-          <div className="relative w-full max-w-lg bg-white border-l border-[#E7E5E4] h-full overflow-y-auto p-6 space-y-6 z-10">
-            <div className="flex items-start justify-between border-b border-[#E7E5E4] pb-4">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4F46E5]">
-                  {selectedNode.type}
-                </span>
-                <h2 className="text-lg font-semibold text-stone-900 mt-0.5">{selectedNode.label}</h2>
-                {selectedNode.aliases?.length > 1 && (
-                  <p className="text-xs text-stone-500 mt-1">
-                    Aliases: {selectedNode.aliases.join(", ")}
-                  </p>
-                )}
-              </div>
-              <button onClick={() => setSelectedNode(null)} className="text-stone-400 hover:text-stone-700">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
+      <SideDrawer
+        open={Boolean(selectedNode)}
+        onClose={() => setSelectedNode(null)}
+        eyebrow={selectedNode?.type}
+        title={selectedNode?.label || ""}
+        subtitle={
+          selectedNode?.aliases && selectedNode.aliases.length > 1
+            ? `Aliases: ${selectedNode.aliases.join(", ")}`
+            : undefined
+        }
+        maxWidthClass="max-w-lg"
+      >
+        {selectedNode && (
+          <div className="space-y-6">
             {selectedNode.description && (
-              <p className="text-sm text-stone-700">{selectedNode.description}</p>
+              <p className="text-sm text-[#292522] leading-relaxed">{selectedNode.description}</p>
             )}
 
-            {/* Relationships & History */}
             <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#827A70] flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-[#590907]" />
                 Relationships &amp; History ({entityHistory.length})
               </h3>
               {entityHistory.length === 0 ? (
-                <p className="text-xs text-stone-500">No relationships recorded.</p>
+                <p className="text-xs text-[#827A70]">No relationships recorded.</p>
               ) : (
                 <ul className="space-y-2.5">
                   {entityHistory.map((r) => (
                     <li
                       key={r.id}
-                      className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                      className={`rounded-2xl border p-3.5 text-xs space-y-2 ${
                         r.status === "superseded"
-                          ? "border-amber-200 bg-amber-50/40"
-                          : "border-[#E7E5E4] bg-[#FAFAF9]"
+                          ? "border-[#D4C5B4] bg-[#E8D2B5]/35"
+                          : "border-[#E4DACE] bg-[#F7F3EC]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[#4F46E5] font-medium">{r.relationship_type}</span>
+                        <span className="font-mono text-[#590907] font-semibold">{r.relationship_type}</span>
                         <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                              r.origin === "inferred"
-                                ? "bg-indigo-100 text-[#4F46E5]"
-                                : "bg-stone-200 text-stone-700"
-                            }`}
-                          >
+                          <Badge variant={r.origin === "inferred" ? "burgundy" : "sage"}>
                             {r.origin === "inferred" ? "Inferred" : "Stated"}
-                          </span>
-                          {r.status === "superseded" && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800">
-                              Superseded
-                            </span>
-                          )}
+                          </Badge>
+                          {r.status === "superseded" && <Badge variant="cream">Superseded</Badge>}
                         </div>
                       </div>
-                      <p className="font-medium text-stone-900">
+                      <p className="font-semibold text-[#292522]">
                         {r.source?.canonical_name} → {r.target?.canonical_name}
                       </p>
-                      {r.explanation && <p className="text-stone-600">{r.explanation}</p>}
-                      <p className="text-[11px] text-stone-400">
+                      {r.explanation && <p className="text-[#827A70] leading-relaxed">{r.explanation}</p>}
+                      <p className="text-[11px] text-[#827A70]">
                         Valid: {r.valid_from || "Unknown"}
                         {r.valid_to ? ` → Replaced by newer record on ${r.valid_to}` : " → Present"}
                       </p>
                       {r.origin === "inferred" && (
                         <div className="flex items-center gap-2 pt-1">
                           <button
+                            type="button"
                             onClick={() => void handleEdgeFeedback(r.id, "useful")}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-medium transition-colors cursor-pointer ${
                               r.feedback === "useful"
-                                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                                : "border-[#E7E5E4] text-stone-600"
+                                ? "bg-[#590907] border-[#590907] text-[#FCF9F4]"
+                                : "border-[#E4DACE] bg-[#FCF9F4] text-[#292522] hover:bg-[#E8D2B5]/40"
                             }`}
                           >
                             <ThumbsUp className="h-3 w-3" /> Useful
                           </button>
                           <button
+                            type="button"
                             onClick={() => void handleEdgeFeedback(r.id, "not_relevant")}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-medium transition-colors cursor-pointer ${
                               r.feedback === "not_relevant"
-                                ? "bg-red-50 border-red-200 text-red-700"
-                                : "border-[#E7E5E4] text-stone-600"
+                                ? "bg-[#A5A79B]/35 border-[#A5A79B] text-[#292522]"
+                                : "border-[#E4DACE] bg-[#FCF9F4] text-[#827A70] hover:text-[#292522]"
                             }`}
                           >
                             <ThumbsDown className="h-3 w-3" /> Not relevant
@@ -722,24 +651,23 @@ export function ConnectionsTab({ token }: { token: string }) {
               )}
             </div>
 
-            {/* Sources */}
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5" />
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#827A70] flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-[#590907]" />
                 Source Mentions ({entityMentions.length})
               </h3>
               {entityMentions.map((m) => (
-                <div key={m.id} className="text-xs rounded-xl border border-[#E7E5E4] p-2.5 bg-white">
-                  <p className="font-medium text-stone-900">
+                <div key={m.id} className="text-xs rounded-xl border border-[#E4DACE] p-3 bg-[#F7F3EC]">
+                  <p className="font-semibold text-[#292522]">
                     {m.documents?.title || "Document"} · {m.page_label}
                   </p>
-                  <p className="text-stone-500">Surface form: {m.surface_form}</p>
+                  <p className="text-[#827A70] mt-0.5">Surface form: {m.surface_form}</p>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </SideDrawer>
     </div>
   );
 }

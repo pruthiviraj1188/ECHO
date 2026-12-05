@@ -20,6 +20,8 @@ import type {
 } from "../types/echo";
 import { useToast } from "../components/Toast";
 import { ConnectionsTab } from "../components/ConnectionsTab";
+import { ScrollTimeline } from "../components/ScrollTimeline";
+import { Badge, Card, EmptyState, PageHeader } from "../components/ui";
 
 type Tab = "timeline" | "conflicts" | "connections" | "analytics";
 
@@ -40,6 +42,7 @@ export function InsightsPage({ token }: { token: string }) {
       showToast(`Google connection failed: ${err}`, "error");
     }
   }, [searchParams, showToast]);
+
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
@@ -70,21 +73,24 @@ export function InsightsPage({ token }: { token: string }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Insights</h1>
-        <p className="text-sm text-stone-500 mt-1">
-          Memory evolution, detected contradictions, entity connections, and knowledge gaps.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Intelligence & Graph"
+        title="Insights"
+        description="Memory evolution, detected contradictions, entity connections, and knowledge gaps."
+      />
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#E7E5E4] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#E4DACE] pb-3.5" role="tablist">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
-              tab === id ? "bg-indigo-50 text-[#4F46E5]" : "text-stone-600 hover:bg-stone-100"
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer ${
+              tab === id
+                ? "bg-[#590907] text-[#FCF9F4] shadow-2xs"
+                : "text-[#827A70] hover:text-[#292522] hover:bg-[#E8D2B5]/40"
             }`}
           >
             <Icon className="h-4 w-4" />
@@ -94,171 +100,167 @@ export function InsightsPage({ token }: { token: string }) {
       </div>
 
       {loading ? (
-        <div className="p-10 text-center text-sm text-stone-500">Loading insights…</div>
+        <div className="p-10 text-center text-sm text-[#827A70]">Loading insights…</div>
       ) : (
-        <>
-          {/* Timeline Tab */}
+        <div key={tab} className="animate-page-enter">
           {tab === "timeline" && (
-            <div className="bg-white border border-[#E7E5E4] rounded-2xl p-6">
+            <Card>
               {timeline.length === 0 ? (
-                <p className="text-sm text-stone-500 text-center py-6">
-                  No timeline entries yet. Upload documents to populate decisions and historical events.
-                </p>
+                <EmptyState
+                  icon={<GitCommitHorizontal className="h-5 w-5" />}
+                  title="No timeline entries yet"
+                  description="Upload documents to populate decisions and historical events across your projects."
+                />
               ) : (
-                <ol className="relative border-l border-[#E7E5E4] ml-3 space-y-6">
-                  {timeline.map((item) => (
-                    <li key={item.id} className="ml-6">
-                      <span className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full bg-[#4F46E5] ring-4 ring-white" />
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                        <span className="font-medium text-stone-700">{item.date || "Undated"}</span>
-                        <span>·</span>
-                        <span>{item.project}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 capitalize">
-                          {item.kind}
-                        </span>
-                        {item.status === "superseded" && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                            Superseded
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm font-medium text-stone-900 mt-1">{item.title}</p>
-                      {item.detail && <p className="text-xs text-stone-600 mt-1">Why: {item.detail}</p>}
-                      <p className="text-[11px] text-stone-400 mt-1">{item.source}</p>
-                    </li>
-                  ))}
-                </ol>
+                <ScrollTimeline items={timeline} />
               )}
-            </div>
+            </Card>
           )}
 
-          {/* Conflicts Tab */}
           {tab === "conflicts" && (
             <div className="space-y-4">
               {conflicts.length === 0 ? (
-                <div className="bg-white border border-[#E7E5E4] rounded-2xl p-10 text-center text-sm text-stone-500">
-                  No contradictions detected between documents.
-                </div>
+                <EmptyState
+                  icon={<AlertTriangle className="h-5 w-5" />}
+                  title="No contradictions detected"
+                  description="Echo automatically flags conflicting statements across older and newer documents while preserving both records."
+                />
               ) : (
                 conflicts.map((c) => (
-                  <div key={c.id} className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-stone-900">{c.conflict_summary}</p>
-                      <span className="text-xs text-stone-500 bg-stone-100 px-2.5 py-1 rounded-full">
-                        Both records are preserved
-                      </span>
+                  <Card key={c.id} className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#292522]">{c.conflict_summary}</p>
+                      <Badge variant="sage">Both records preserved</Badge>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
-                      <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+                      <div className="rounded-2xl border border-[#D4C5B4] bg-[#E8D2B5]/35 p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#590907]">
                             Older statement
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">
-                            Possibly outdated
-                          </span>
+                          <Badge variant="cream">Possibly outdated</Badge>
                         </div>
-                        <p className="text-sm text-stone-900">{c.older_statement}</p>
-                        <p className="text-xs text-stone-500">
+                        <p className="text-sm text-[#292522] leading-relaxed">{c.older_statement}</p>
+                        <p className="text-xs text-[#827A70]">
                           {c.older_source_label} · {c.older_date || "Date N/A"}
                         </p>
                       </div>
 
-                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                      <div className="rounded-2xl border border-[#A5A79B]/55 bg-[#A5A79B]/18 p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#292522]">
                             Newer statement
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800">
-                            Current
-                          </span>
+                          <Badge variant="burgundy">Current</Badge>
                         </div>
-                        <p className="text-sm text-stone-900">{c.newer_statement}</p>
-                        <p className="text-xs text-stone-500">
+                        <p className="text-sm text-[#292522] font-medium leading-relaxed">{c.newer_statement}</p>
+                        <p className="text-xs text-[#827A70]">
                           {c.newer_source_label} · {c.newer_date || "Date N/A"}
                         </p>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 ))
               )}
             </div>
           )}
 
-          {/* Connections Tab */}
           {tab === "connections" && <ConnectionsTab token={token} />}
 
-          {/* Analytics Tab */}
           {tab === "analytics" && analytics && (
             <div className="space-y-6">
               <div className="grid gap-6 md:grid-cols-2">
-                <div className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-3">
-                  <h3 className="text-sm font-semibold text-stone-900">Knowledge added over time</h3>
+                <Card className="space-y-3">
+                  <h3 className="text-sm font-semibold text-[#292522]">Knowledge added over time</h3>
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={analytics.knowledge_over_time}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" />
-                        <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#78716C" }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#78716C" }} />
-                        <Tooltip />
-                        <Line type="monotone" dataKey="documents" stroke="#4F46E5" strokeWidth={2} dot={{ r: 3 }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E4DACE" />
+                        <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#827A70" }} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#827A70" }} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#FCF9F4",
+                            borderColor: "#E4DACE",
+                            borderRadius: "12px",
+                            fontSize: "12px",
+                            color: "#292522",
+                          }}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="documents"
+                          stroke="#590907"
+                          strokeWidth={2.25}
+                          dot={{ r: 3.5, fill: "#590907" }}
+                        />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
-                </div>
+                </Card>
 
-                <div className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-3">
-                  <h3 className="text-sm font-semibold text-stone-900">Top projects &amp; topics</h3>
+                <Card className="space-y-3">
+                  <h3 className="text-sm font-semibold text-[#292522]">Top projects &amp; topics</h3>
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={analytics.top_topics}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" />
-                        <XAxis dataKey="topic" tick={{ fontSize: 11, fill: "#78716C" }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#78716C" }} />
-                        <Tooltip />
-                        <Bar dataKey="count" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E4DACE" />
+                        <XAxis dataKey="topic" tick={{ fontSize: 11, fill: "#827A70" }} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#827A70" }} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#FCF9F4",
+                            borderColor: "#E4DACE",
+                            borderRadius: "12px",
+                            fontSize: "12px",
+                            color: "#292522",
+                          }}
+                        />
+                        <Bar dataKey="count" fill="#590907" radius={[8, 8, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
-                </div>
+                </Card>
               </div>
 
               <div className="grid gap-6 md:grid-cols-3">
-                <div className="bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-2">
-                  <h3 className="text-sm font-semibold text-stone-900">Discovery usefulness</h3>
-                  <p className="text-3xl font-semibold text-[#4F46E5]">
+                <Card tone="cream" className="space-y-2 flex flex-col justify-center">
+                  <h3 className="text-sm font-semibold text-[#292522]">Discovery usefulness</h3>
+                  <p className="font-display text-4xl text-[#590907]">
                     {analytics.discovery_stats.usefulness_rate !== null
                       ? `${analytics.discovery_stats.usefulness_rate}%`
                       : "—"}
                   </p>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-[#827A70]">
                     {analytics.discovery_stats.useful} useful out of {analytics.discovery_stats.rated} rated (
                     {analytics.discovery_stats.total} total)
                   </p>
-                </div>
+                </Card>
 
-                <div className="md:col-span-2 bg-white border border-[#E7E5E4] rounded-2xl p-6 space-y-3">
+                <Card className="md:col-span-2 space-y-3">
                   <div className="flex items-center gap-2">
-                    <HelpCircle className="h-4 w-4 text-stone-500" />
-                    <h3 className="text-sm font-semibold text-stone-900">Information gaps (unanswered questions)</h3>
+                    <HelpCircle className="h-4 w-4 text-[#590907]" />
+                    <h3 className="text-sm font-semibold text-[#292522]">
+                      Information gaps (unanswered questions)
+                    </h3>
                   </div>
                   {analytics.information_gaps.length === 0 ? (
-                    <p className="text-xs text-stone-500">No unanswered questions recorded yet.</p>
+                    <p className="text-xs text-[#827A70]">No unanswered questions recorded yet.</p>
                   ) : (
-                    <ul className="space-y-2">
+                    <ul className="divide-y divide-[#E4DACE]">
                       {analytics.information_gaps.map((g) => (
-                        <li key={g.id} className="text-xs border-b border-[#E7E5E4] last:border-0 pb-2">
-                          <p className="font-medium text-stone-800">{g.question}</p>
-                          <p className="text-stone-400 mt-0.5">{g.reason}</p>
+                        <li key={g.id} className="text-xs py-2.5 first:pt-0 last:pb-0">
+                          <p className="font-semibold text-[#292522]">{g.question}</p>
+                          <p className="text-[#827A70] mt-0.5">{g.reason}</p>
                         </li>
                       ))}
                     </ul>
                   )}
-                </div>
+                </Card>
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

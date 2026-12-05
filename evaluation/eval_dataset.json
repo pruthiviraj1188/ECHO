@@ -1,0 +1,52 @@
+{
+  "questions": [
+    {
+      "id": "q1",
+      "question": "What decisions were made in Project Alpha, and why?",
+      "expected_doc": "01_project_alpha_technical_report.md",
+      "expected_keywords": ["synchronous", "PgBouncer", "Database B"]
+    },
+    {
+      "id": "q2",
+      "question": "How was the connection-pool exhaustion problem fixed in Project Alpha?",
+      "expected_doc": "01_project_alpha_technical_report.md",
+      "expected_keywords": ["PgBouncer", "transaction pooling", "8"]
+    },
+    {
+      "id": "q3",
+      "question": "Why did the team standardize on structured JSON logging?",
+      "expected_doc": "02_team_meeting_notes.md",
+      "expected_keywords": ["triage", "correlation"]
+    },
+    {
+      "id": "q4",
+      "question": "What caused the December 2025 checkout query stalls?",
+      "expected_doc": "03_historical_database_issue_report.md",
+      "expected_keywords": ["unindexed", "cron", "connection pool"]
+    },
+    {
+      "id": "q5",
+      "question": "Why did Project Alpha migrate from Database A to Database B?",
+      "expected_doc": "05_organizational_decision_records.md",
+      "expected_keywords": ["scaling", "failover"]
+    },
+    {
+      "id": "q6_unanswerable",
+      "question": "What is the office Wi-Fi password in Zurich?",
+      "expected_doc": null,
+      "expected_keywords": ["couldn't find supporting information"]
+    }
+  ],
+  "discovery_cases": [
+    {
+      "id": "d1",
+      "problem": "Under 150+ concurrent users, Project Beta experiences intermittent database timeouts and worker threads waiting for a free database connection.",
+      "expected_historical_doc": "01_project_alpha_technical_report.md"
+    },
+    {
+      "id": "d2",
+      "problem": "Background jobs holding idle connections are causing 30-second query stalls under burst load.",
+      "expected_historical_doc": "03_historical_database_issue_report.md"
+    }
+  ]
+}

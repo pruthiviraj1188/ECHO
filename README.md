@@ -1,76 +1,133 @@
 # Project Echo — The Memory That Never Forgets
 
-An AI-powered **Organizational Memory System** built for **TRIVORA 2026**. Echo ingests documents, meeting transcripts, emails, and cloud files into a centralized, searchable memory—answering questions with verified citations, tracking how decisions and technologies evolve over time, detecting contradictions, mapping a Living Knowledge Graph, and proactively surfacing forgotten historical solutions before you ask.
+An AI-powered **Organizational Memory System** built for **TRIVORA 2026**. Project Echo ingests documents, meeting transcripts, emails, and cloud files into a centralized, citation-grounded organizational memory—answering natural-language questions with verified sources, tracking how decisions and technologies evolve over time, detecting contradictions, mapping a Living Knowledge Graph, and proactively surfacing forgotten historical solutions before you ask.
 
 ---
 
-## Complete System Architecture
+## System Architecture
+
+### High-Level Platform Architecture
 
 ```mermaid
 flowchart TB
-  subgraph Client["Frontend (React 19 + Vite + TypeScript + Tailwind CSS v4)"]
-    UI["5-View Workspace: Home · Knowledge · Ask Echo · Discoveries · Insights"]
-    Sphere["Ask Echo + Living Memory Sphere (SVG Reactive Core)"]
-    Timeline["Insights: Liquid Glass Scroll Timeline · Conflicts · Analytics"]
-    GraphUI["Living Knowledge Graph (react-force-graph-2d) & OAuth Connectors"]
+  subgraph Client["Frontend (React 19 · Vite · TypeScript · Tailwind CSS v4)"]
     AuthUI["Supabase Auth Login (Demo Admin & Demo Member)"]
+    HomeUI["Home Dashboard (Metrics · Top Discoveries · Recent Decisions & Activity)"]
+    KnowUI["Knowledge Base (Upload · Paste · Preview Drawer · Open Original File)"]
+    AskUI["Ask Echo (Grounded RAG Chat · Citations · Living Memory Sphere)"]
+    DiscUI["Discoveries (Auto Trigger A & Manual Trigger B Problem Matching)"]
+    InsUI["Insights (Liquid Glass Scroll Timeline · Conflicts · Knowledge Graph · Analytics)"]
   end
 
-  subgraph API["Backend (Python 3.12 + FastAPI + Pydantic)"]
-    Auth["JWT Verification (HS256 / Cached JWKS) + Org/Role Guard"]
-    Ingest["Ingestion Pipeline: Extract -> Sanitize -> Chunk -> Embed -> Analyze"]
-    GraphSvc["Living Knowledge Graph: Entity Resolution, Supersession, Inference"]
-    DiscSvc["Forgotten Knowledge Discovery (Trigger A Auto + Trigger B Manual)"]
-    RagSvc["Ask Echo RAG: Graph Expansion + Vector Search + Citation Verifier"]
-    ConnSvc["Google OAuth 2.0 Connectors (Gmail & Google Drive Sync)"]
+  subgraph Gateway["Backend API (Python 3.12 · FastAPI · Pydantic)"]
+    Auth["Auth & Guard (JWT HS256 / JWKS + Org Isolation + Admin/Member Visibility)"]
+    DocAPI["Documents API (/api/documents, /upload, /paste, /{id}/file)"]
+    AskAPI["Ask API (/api/ask, /conversations)"]
+    DiscAPI["Discoveries API (/api/discoveries, /analyze, /feedback)"]
+    InsAPI["Insights & Graph API (/api/insights/*, /api/graph/*)"]
+    ConnAPI["Connectors API (/api/connectors/google/*)"]
+  end
+
+  subgraph Services["Core AI & Memory Services"]
+    Ingest["Ingestion Pipeline (Extract -> Sanitize -> Chunk -> Embed -> Analyze)"]
+    Rag["Ask Echo RAG (Query Rewrite -> Graph Expansion -> Vector Search -> Citation Verifier)"]
+    GraphSvc["Living Knowledge Graph (Entity Resolution -> Quote Verification -> Supersession -> Inference)"]
+    DiscSvc["Forgotten Knowledge Discovery (Problem Extraction -> Historical Match -> Cards)"]
+    ConfSvc["Conflict Detector (Cross-Document Contradiction Judge)"]
   end
 
   subgraph AI["Google Gemini API (google-genai SDK)"]
-    Gen["gemini-3.5-flash-lite (Extraction, RAG, Discovery & Conflict Judging)"]
-    Emb["gemini-embedding-001 (768-d L2-Normalized Vectors)"]
+    Gen["gemini-3.5-flash-lite (Extraction · RAG · Discovery · Conflict Judging)"]
+    Emb["gemini-embedding-001 (768-dim L2-Normalized Embeddings)"]
   end
 
-  subgraph Data["Supabase (PostgreSQL + pgvector + Storage + Auth)"]
-    PG["Relational Tables + HNSW Cosine Indexes + RLS Policies"]
-    RPC["SQL RPCs: match_chunks, match_problems, match_entities"]
-    Bucket["Private Storage Bucket: echo-documents"]
+  subgraph Data["Supabase Platform"]
+    PG["PostgreSQL + pgvector (HNSW Cosine Indexes + RLS)"]
+    RPC["SQL RPCs (match_chunks · match_problems · match_entities)"]
+    Storage["Private Storage Bucket (echo-documents)"]
   end
 
   Client -->|Bearer JWT + REST| Auth
-  Auth --> Ingest & GraphSvc & DiscSvc & RagSvc & ConnSvc
-  Ingest --> Gen & Emb & PG & Bucket
+  Auth --> DocAPI & AskAPI & DiscAPI & InsAPI & ConnAPI
+  DocAPI --> Ingest
+  AskAPI --> Rag
+  DiscAPI --> DiscSvc
+  InsAPI --> GraphSvc & ConfSvc
+  ConnAPI -->|OAuth 2.0 Gmail & Drive| Ingest
+
+  Ingest --> Gen & Emb & PG & Storage
+  Rag --> Gen & Emb & PG & RPC
   GraphSvc --> Gen & Emb & PG & RPC
   DiscSvc --> Gen & Emb & PG & RPC
-  RagSvc --> Gen & Emb & PG & RPC
-  ConnSvc -->|OAuth 2.0 + Gmail/Drive API| Ingest
+  ConfSvc --> Gen & PG
 ```
 
 ---
 
-## Key Features
+### End-to-End Data & Intelligence Flows
 
-### Frontend Experience (`frontend/`)
-- **Organizational Overview (`HomePage.tsx`):** Balanced, equal-height 4-card metrics grid, full-width 3-column **New Discoveries** showcase, and aligned 50:50 **Recent Decisions** and **Recent Activity** panels.
-- **Ask Echo + Living Memory Sphere (`AskPage.tsx`, `LivingMemorySphere.tsx`):** Citation-grounded conversational Q&A featuring a high-contrast, reactive SVG Living Memory Sphere (`idle`, `thinking`, `generating`, `completed`, `error` states), suggested starter questions, conversation history, and interactive `[n]` source citations.
-- **Insights Workspace (`InsightsPage.tsx`):**
-  - **Scroll-Activated Liquid Glass Timeline (`ScrollTimeline.tsx`):** Bidirectional scroll-tracked milestones with frosted glass elevation, synchronized burgundy dot illumination, and progress rail.
-  - **Contradiction Detection:** Side-by-side comparison of older vs. newer conflicting statements with both records preserved.
-  - **Living Knowledge Graph (`ConnectionsTab.tsx`):** Interactive `react-force-graph-2d` canvas, `Graph | List` toggle, type/project filters, `As of` time-travel slider, entity history drawer, and **Gmail / Google Drive** connectors.
-  - **Analytics:** Recharts visualizations for knowledge added over time, top projects/topics, discovery usefulness, and unanswered information gaps.
-- **Knowledge Base & Discoveries (`KnowledgePage.tsx`, `DiscoveriesPage.tsx`):** Multi-file upload (`PDF`, `DOCX`, `TXT`, `MD`), pasted text ingestion, role-scoped access, and proactive/manual problem-to-solution matching.
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User
+  participant FE as Frontend (React)
+  participant API as FastAPI Backend
+  participant Gemini as Google Gemini API
+  participant DB as Supabase (Postgres + pgvector + Storage)
 
-### Backend Subsystems (`backend/`)
-1. **Ingestion & Single-Pass Extraction (`ingestion_service.py`, `text_processor.py`, `extraction_service.py`)**
-   - Deduplicates by SHA-256 `content_hash`, sanitizes untrusted text against prompt-injection patterns, and chunks by page/heading structure (~500–800 tokens).
-   - Batch-embeds chunks with `gemini-embedding-001` (`768` dimensions, L2-normalized) into `pgvector` HNSW indexes.
-   - Runs a single schema-enforced Gemini call (`DocumentExtractionResult`) to populate `decisions`, `problems`, `historical_events`, `facts`, `entities`, and `relationships`.
-2. **Forgotten Knowledge Discovery (`discovery_service.py`)**
-   - **Trigger A (Automatic):** Matches newly extracted problems against historical problems and chunks across other projects/dates.
-   - **Trigger B (Manual):** Splits multi-problem user inputs into individual discovery cards with source links and `Useful` / `Not relevant` feedback.
-3. **Living Knowledge Graph (`graph_service.py`, `api/graph.py`)**
-   - Non-destructive entity resolution with `entity_merge_candidates` admin review, quote-verified relationship extraction, chronological `document_date` supersession, and cross-project inference passes.
-4. **Ask Echo Grounded RAG (`rag_service.py`)**
-   - Contextual query rewriting, 1–2 hop graph expansion, top-12 `match_chunks` retrieval filtered by `org_id` and role (`admin` vs `member`), citation verification, and `unanswered_questions` gap logging.
+  Note over User,DB: 1. Ingestion & Proactive Discovery Flow
+  User->>FE: Upload PDF/DOCX/TXT/MD or paste transcript
+  FE->>API: POST /api/documents/upload (Bearer JWT)
+  API->>DB: Store original bytes in private echo-documents bucket
+  API->>Gemini: Embed chunks (gemini-embedding-001) & single-pass extraction
+  API->>DB: Save chunks, decisions, problems, events, entities & relationships
+  API->>DB: Run Trigger A discovery & cross-document conflict check
+
+  Note over User,DB: 2. Grounded Ask Echo RAG Flow
+  User->>FE: Ask natural-language question
+  FE->>API: POST /api/ask
+  API->>Gemini: Rewrite follow-up query in conversation context
+  API->>DB: Expand 1-2 hops in Knowledge Graph + match_chunks vector search
+  API->>Gemini: Generate answer separating Facts vs Interpretation
+  API->>API: Verify every [n] citation against retrieved chunks
+  API-->>FE: Return grounded answer + clickable citations (or log gap)
+```
+
+---
+
+## Core Subsystems
+
+### 1. Frontend Workspace (`frontend/src/`)
+- **Design System (`styles/tokens.css`, `index.css`, `components/ui/`):** Warm editorial palette (`#F7F3EC` off-white background, `#FCF9F4` surface, `#E8D2B5` warm cream, `#590907` deep burgundy, `#A5A79B` muted sage, `#292522` charcoal).
+- **Home (`pages/HomePage.tsx`):** Equal-height 4-card metrics grid, full-width 3-column **New Discoveries** cards, and aligned 50:50 **Recent Decisions** and **Recent Activity** panels.
+- **Knowledge Base (`pages/KnowledgePage.tsx`):** Multi-file upload (`PDF`, `DOCX`, `TXT`, `MD`), pasted transcript ingestion, visibility controls (`organization` vs. `admins_only`), preview `SideDrawer` with chunk pagination, and **Open file** action streaming the original document from `/api/documents/{id}/file`.
+- **Ask Echo (`pages/AskPage.tsx`, `components/LivingMemorySphere.tsx`):** Citation-grounded chat interface paired with a reactive SVG **Living Memory Sphere** (`idle`, `thinking`, `generating`, `completed`, `error` states), starter questions, conversation history, and interactive `[n]` citation inspection.
+- **Discoveries (`pages/DiscoveriesPage.tsx`):** Automatic (Trigger A) and manual (Trigger B) problem-to-solution discovery cards with relevance badges and `Useful` / `Not relevant` feedback loop.
+- **Insights (`pages/InsightsPage.tsx`, `components/ScrollTimeline.tsx`, `components/ConnectionsTab.tsx`):**
+  - **Timeline:** Scroll-activated **liquid glass** milestone focus with bidirectional reverse-scroll transitions, synchronized burgundy dot illumination, and superseded markers.
+  - **Conflicts:** Side-by-side comparison of older vs. newer statements with both historical records preserved.
+  - **Connections:** Interactive `react-force-graph-2d` Living Knowledge Graph, `Graph | List` toggle, type/project filters, `As of` time-travel slider, entity history drawer, merge-candidate review, and **Gmail / Google Drive** OAuth connectors.
+  - **Analytics:** Knowledge added over time, top projects/topics, discovery usefulness rate, and unanswered information gaps.
+
+### 2. Backend Services (`backend/app/`)
+- **Auth & Role Isolation (`core/auth.py`):** Verifies Supabase JWTs (`HS256` / cached `JWKS`), scopes every query by `org_id`, and enforces `admin` vs. `member` visibility (`organization` vs. `admins_only`).
+- **Ingestion & Single-Pass Extraction (`services/ingestion_service.py`, `text_processor.py`, `extraction_service.py`):** SHA-256 `content_hash` deduplication, prompt-injection sanitization, structure-aware chunking (~500–800 tokens), 768-dim `pgvector` embeddings, and schema-enforced `DocumentExtractionResult` extraction.
+- **Original File Serving (`api/documents.py`):** `GET /api/documents/{document_id}/file` retrieves original files from Supabase Storage (`echo-documents`) with sanitized `Content-Disposition: inline` headers and chunk-text fallback.
+- **Forgotten Knowledge Discovery (`services/discovery_service.py`):** Cross-project vector + problem matching (Trigger A on upload, Trigger B on manual query).
+- **Living Knowledge Graph (`services/graph_service.py`, `api/graph.py`):** Non-destructive entity resolution, quote-verified edges (`verify_quote_in_chunks()`), chronological `document_date` supersession, and cross-project `Inferred` relationship discovery.
+- **Grounded RAG (`services/rag_service.py`):** Contextual query rewriting, 1–2 hop graph expansion, role-filtered `match_chunks` retrieval, Facts vs. Interpretation separation, strict citation verification, and `unanswered_questions` gap logging.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS v4, React Router 7, Lucide Icons, Recharts, `react-force-graph-2d`, Three.js |
+| **Backend** | Python 3.12, FastAPI, Pydantic v2, Uvicorn, PyJWT, `pypdf`, `python-docx`, `httpx` |
+| **AI / Embeddings** | Google Gemini API (`google-genai` SDK): `gemini-3.5-flash-lite` + `gemini-embedding-001` (768-d) |
+| **Database & Storage** | Supabase (PostgreSQL + `pgvector` HNSW indexes + Auth + Private Storage bucket) |
+| **Testing & Eval** | `pytest`, `tsc -b && vite build`, `evaluation/run_eval.py`, `evaluation/graph_eval.py` |
 
 ---
 
@@ -88,10 +145,11 @@ ECHO/
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
+│   ├── vercel.json         # SPA route rewrites for Vercel
 │   └── src/
 │       ├── components/     # Layout, LoginPage, Toast, LivingMemorySphere, ScrollTimeline, ConnectionsTab, ui/, spatial/
 │       ├── pages/          # HomePage, KnowledgePage, AskPage, DiscoveriesPage, InsightsPage
-│       ├── styles/         # tokens.css (ECHO editorial design tokens)
+│       ├── styles/         # tokens.css (ECHO design tokens)
 │       ├── lib/            # api.ts, supabase.ts
 │       └── types/          # echo.ts
 ├── supabase/
@@ -112,7 +170,7 @@ ECHO/
 - **Google Gemini API key**
 - *(Optional)* **Google OAuth Client ID & Secret** for Gmail & Google Drive sync
 
-Copy the environment templates:
+Copy the templates:
 - `backend/.env.example` → `backend/.env`
 - `frontend/.env.example` → `frontend/.env`
 

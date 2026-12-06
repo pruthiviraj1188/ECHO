@@ -2,6 +2,10 @@
 
 An AI-powered **Organizational Memory System** built for **TRIVORA 2026**. Project Echo ingests documents, meeting transcripts, emails, and cloud files into a centralized, citation-grounded organizational memory—answering natural-language questions with verified sources, tracking how decisions and technologies evolve over time, detecting contradictions, mapping a Living Knowledge Graph, and proactively surfacing forgotten historical solutions before you ask.
 
+### Live Deployment
+- **Web App (Vercel):** https://frontend-eight-kappa-95.vercel.app
+- **Backend API (Render):** https://echo-2-b2pg.onrender.com ([Health Check](https://echo-2-b2pg.onrender.com/health))
+
 ---
 
 ## System Architecture

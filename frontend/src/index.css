@@ -463,6 +463,55 @@
 }
 
 /* ============================================================================
+   Login Ambient Background Motion
+   ============================================================================ */
+
+@keyframes echoLoginDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-28px, 22px, 0) scale(1.07);
+  }
+}
+
+@keyframes echoLoginDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(26px, -20px, 0) scale(1.06);
+  }
+}
+
+@keyframes echoLoginOrbitSlow {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.echo-login-orb-a {
+  animation: echoLoginDriftA 18s ease-in-out infinite;
+}
+
+.echo-login-orb-b {
+  animation: echoLoginDriftB 22s ease-in-out infinite;
+}
+
+.echo-login-orbit {
+  animation: echoLoginOrbitSlow 90s linear infinite;
+}
+
+.echo-login-orbit-reverse {
+  animation: echoLoginOrbitSlow 120s linear infinite reverse;
+}
+
+/* ============================================================================
    Scroll-Activated Liquid Glass Timeline
    ============================================================================ */
 

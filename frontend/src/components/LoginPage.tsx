@@ -5,18 +5,11 @@ import {
   AlertCircle,
   Loader2,
   LogIn,
-  ShieldCheck,
-  User,
   Mail,
   Lock,
 } from "lucide-react";
 import { fetchHealth, type HealthResponse } from "../lib/api";
-import { DEMO_CREDENTIALS, isSupabaseConfigured, supabase } from "../lib/supabase";
-
-const MEMBER_DEMO = {
-  email: "member@echo.local",
-  password: "EchoMember2026!",
-};
+import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
@@ -73,19 +66,76 @@ export function LoginPage() {
           "radial-gradient(circle at 20% 15%, rgba(232, 210, 181, 0.52) 0%, rgba(247, 243, 236, 0.94) 52%, rgba(165, 167, 155, 0.18) 100%)",
       }}
     >
+      {/* Ambient drifting gradient orbs */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full opacity-35 blur-3xl"
+        className="echo-login-orb-a pointer-events-none absolute -top-32 -right-32 h-[28rem] w-[28rem] rounded-full opacity-45 blur-3xl"
         style={{ backgroundColor: "#E8D2B5" }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-36 -left-24 h-96 w-96 rounded-full opacity-25 blur-3xl"
+        className="echo-login-orb-b pointer-events-none absolute -bottom-36 -left-24 h-[26rem] w-[26rem] rounded-full opacity-30 blur-3xl"
         style={{ backgroundColor: "#A5A79B" }}
       />
+      <div
+        aria-hidden="true"
+        className="echo-login-orb-a pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[30rem] w-[30rem] rounded-full opacity-15 blur-3xl"
+        style={{ backgroundColor: "#590907" }}
+      />
+
+      {/* Subtle concentric memory rings */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 800 800"
+        className="echo-login-orbit pointer-events-none absolute top-1/2 left-1/2 w-[820px] h-[820px] opacity-30"
+      >
+        <circle
+          cx="400"
+          cy="400"
+          r="265"
+          fill="none"
+          stroke="#590907"
+          strokeOpacity="0.18"
+          strokeWidth="1"
+          strokeDasharray="10 14"
+        />
+        <ellipse
+          cx="400"
+          cy="400"
+          rx="340"
+          ry="165"
+          transform="rotate(-22 400 400)"
+          fill="none"
+          stroke="#827A70"
+          strokeOpacity="0.22"
+          strokeWidth="1"
+          strokeDasharray="6 10"
+        />
+        <circle cx="400" cy="135" r="3" fill="#590907" fillOpacity="0.35" />
+        <circle cx="628" cy="532" r="2.5" fill="#827A70" fillOpacity="0.4" />
+      </svg>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 800 800"
+        className="echo-login-orbit-reverse pointer-events-none absolute top-1/2 left-1/2 w-[920px] h-[920px] opacity-25"
+      >
+        <ellipse
+          cx="400"
+          cy="400"
+          rx="375"
+          ry="195"
+          transform="rotate(28 400 400)"
+          fill="none"
+          stroke="#590907"
+          strokeOpacity="0.15"
+          strokeWidth="1"
+          strokeDasharray="24 18"
+        />
+        <circle cx="152" cy="495" r="2.5" fill="#590907" fillOpacity="0.3" />
+      </svg>
 
       <div
-        className="relative w-full max-w-[430px] rounded-[26px] border border-[#E4DACE] p-7 sm:p-9 space-y-6 animate-page-enter"
+        className="relative z-10 w-full max-w-[430px] rounded-[26px] border border-[#E4DACE] p-7 sm:p-9 space-y-6 animate-page-enter"
         style={{
           backgroundColor: "rgba(252, 249, 244, 0.88)",
           backdropFilter: "blur(14px)",
@@ -163,43 +213,6 @@ export function LoginPage() {
             <span>Sign in</span>
           </button>
         </form>
-
-        <div className="pt-4 border-t border-[#E4DACE] space-y-2.5">
-          <div className="flex items-center justify-between text-xs text-[#827A70]">
-            <span>Demo Credentials</span>
-            <span className="font-mono text-[#292522] bg-[#E8D2B5]/45 px-2 py-0.5 rounded-md border border-[#E4DACE]">
-              {DEMO_CREDENTIALS.email}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={() => {
-              setEmail(DEMO_CREDENTIALS.email);
-              setPassword(DEMO_CREDENTIALS.password);
-              void handleSignIn(DEMO_CREDENTIALS.email, DEMO_CREDENTIALS.password);
-            }}
-            className="echo-btn-secondary w-full flex items-center justify-center gap-2 rounded-xl font-medium text-sm py-2.5 px-4 cursor-pointer disabled:opacity-50"
-          >
-            <ShieldCheck className="h-4 w-4 text-[#590907]" />
-            <span>Sign in with Demo ID (Admin)</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={() => {
-              setEmail(MEMBER_DEMO.email);
-              setPassword(MEMBER_DEMO.password);
-              void handleSignIn(MEMBER_DEMO.email, MEMBER_DEMO.password);
-            }}
-            className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#E4DACE] bg-[#F7F3EC]/70 hover:bg-[#E8D2B5]/40 text-[#827A70] hover:text-[#292522] font-medium text-xs py-2 px-4 transition-all duration-150 cursor-pointer disabled:opacity-50"
-          >
-            <User className="h-3.5 w-3.5 text-[#827A70]" />
-            <span>Sign in as Member Demo ({MEMBER_DEMO.email})</span>
-          </button>
-        </div>
 
         {errorMsg && (
           <div

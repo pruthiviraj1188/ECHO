@@ -15,6 +15,9 @@ import {
   HardDrive,
   RefreshCw,
   Unplug,
+  Users,
+  GitBranch,
+  MessageCircle,
 } from "lucide-react";
 import { apiRequest } from "../lib/api";
 import type { DocumentItem, GraphEdge, GraphNode, GraphResponse, ProjectItem } from "../types/echo";
@@ -54,9 +57,24 @@ export function ConnectionsTab({ token }: { token: string }) {
   const [entityMentions, setEntityMentions] = useState<any[]>([]);
   const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null);
 
+  type ConnectorProvider =
+    | "gmail"
+    | "google_drive"
+    | "microsoft_teams"
+    | "github"
+    | "whatsapp_business";
+
+  const PROVIDER_LABELS: Record<ConnectorProvider, string> = {
+    gmail: "Gmail",
+    google_drive: "Google Drive",
+    microsoft_teams: "Microsoft Teams",
+    github: "GitHub",
+    whatsapp_business: "WhatsApp Business",
+  };
+
   const [oauthConfigured, setOauthConfigured] = useState(true);
   const [connectors, setConnectors] = useState<
-    { provider: "gmail" | "google_drive"; status: string; account_email?: string | null; last_synced_at?: string | null }[]
+    { provider: ConnectorProvider; status: string; account_email?: string | null; last_synced_at?: string | null }[]
   >([]);
   const [syncingProvider, setSyncingProvider] = useState<string | null>(null);
 
@@ -74,16 +92,20 @@ export function ConnectionsTab({ token }: { token: string }) {
     void loadConnectors();
   }, [loadConnectors]);
 
-  async function handleConnectProvider(provider: "gmail" | "google_drive") {
+  async function handleConnectProvider(provider: ConnectorProvider) {
+    if (provider !== "gmail" && provider !== "google_drive") {
+      showToast(`${PROVIDER_LABELS[provider]} connector requires provider OAuth/API credentials in backend/.env.`, "error");
+      return;
+    }
     try {
       const res = await apiRequest<{ auth_url: string }>(`/api/connectors/${provider}/auth-url`, {}, token);
       window.location.href = res.auth_url;
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to start Google sign-in", "error");
+      showToast(err instanceof Error ? err.message : "Failed to start sign-in", "error");
     }
   }
 
-  async function handleSyncProvider(provider: "gmail" | "google_drive") {
+  async function handleSyncProvider(provider: ConnectorProvider) {
     setSyncingProvider(provider);
     try {
       const res = await apiRequest<{ synced_count: number; skipped_duplicates: number }>(
@@ -100,10 +122,10 @@ export function ConnectionsTab({ token }: { token: string }) {
     }
   }
 
-  async function handleDisconnectProvider(provider: "gmail" | "google_drive") {
+  async function handleDisconnectProvider(provider: ConnectorProvider) {
     try {
       await apiRequest(`/api/connectors/${provider}`, { method: "DELETE" }, token);
-      showToast(`Disconnected ${provider === "gmail" ? "Gmail" : "Google Drive"}.`);
+      showToast(`Disconnected ${PROVIDER_LABELS[provider]}.`);
       await loadConnectors();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to disconnect", "error");
@@ -215,7 +237,7 @@ export function ConnectionsTab({ token }: { token: string }) {
           <div>
             <h3 className="text-sm font-semibold text-[#292522]">Connected Data Sources</h3>
             <p className="text-xs text-[#827A70]">
-              Connect Gmail or Google Drive to automatically ingest emails and documents into Echo.
+              Connect Gmail, Google Drive, Microsoft Teams, GitHub, or WhatsApp Business to automatically ingest organizational memory into Echo.
             </p>
           </div>
           {!oauthConfigured && (
@@ -225,10 +247,13 @@ export function ConnectionsTab({ token }: { token: string }) {
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {([
             { id: "gmail" as const, title: "Gmail", desc: "Sync recent email threads", icon: Mail },
             { id: "google_drive" as const, title: "Google Drive", desc: "Sync Docs, PDFs, and notes", icon: HardDrive },
+            { id: "microsoft_teams" as const, title: "Microsoft Teams", desc: "Sync channels & meeting chats", icon: Users },
+            { id: "github" as const, title: "GitHub", desc: "Sync issues, PRs, and READMEs", icon: GitBranch },
+            { id: "whatsapp_business" as const, title: "WhatsApp Business", desc: "Sync team & client updates", icon: MessageCircle },
           ]).map(({ id, title, desc, icon: Icon }) => {
             const conn = connectors.find((c) => c.provider === id);
             const isConnected = conn?.status === "connected";

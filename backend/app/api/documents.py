@@ -1,8 +1,11 @@
 """Document ingestion, listing, preview, and deletion endpoints."""
 
 import logging
+import mimetypes
+import re
 from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import Response
 
 from app.core.auth import AuthContext, get_current_user
 from app.core.config import get_settings
@@ -101,6 +104,66 @@ def get_document_detail(
         "decisions": decisions_res.data or [],
         "problems": problems_res.data or [],
     }
+
+
+@router.get("/documents/{document_id}/file")
+def get_document_file(
+    document_id: str,
+    auth: AuthContext = Depends(get_current_user),
+) -> Response:
+    settings = get_settings()
+    admin = get_supabase_admin()
+    doc_res = (
+        admin.table("documents")
+        .select("id, title, file_name, storage_path, source_type")
+        .eq("id", document_id)
+        .eq("org_id", auth.org_id)
+        .in_("visibility", auth.allowed_visibilities)
+        .limit(1)
+        .execute()
+    )
+    if not doc_res.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found or restricted.")
+
+    doc = doc_res.data[0]
+    raw_name = doc.get("file_name") or f"{doc.get('title') or 'document'}.txt"
+    safe_name = re.sub(r'[\r\n"\\]', "_", raw_name).encode("ascii", "ignore").decode("ascii").strip() or "document"
+    storage_path = doc.get("storage_path")
+
+    if storage_path:
+        try:
+            raw_bytes = admin.storage.from_(settings.supabase_storage_bucket).download(storage_path)
+            media_type, _ = mimetypes.guess_type(raw_name)
+            return Response(
+                content=raw_bytes,
+                media_type=media_type or "application/octet-stream",
+                headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
+            )
+        except Exception as exc:
+            logger.warning("Storage download failed for %s, falling back to chunks: %s", document_id, exc)
+
+    chunks_res = (
+        admin.table("document_chunks")
+        .select("page_label, text")
+        .eq("document_id", document_id)
+        .eq("org_id", auth.org_id)
+        .order("chunk_index")
+        .execute()
+    )
+    chunks = chunks_res.data or []
+    if not chunks:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Original file is not available.")
+
+    assembled = "\n\n".join(
+        f"[{c['page_label']}]\n{c['text']}" if c.get("page_label") else c["text"]
+        for c in chunks
+    )
+    fallback_name = safe_name if safe_name.endswith((".txt", ".md")) else f"{safe_name}.txt"
+    return Response(
+        content=assembled.encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'inline; filename="{fallback_name}"'},
+    )
 
 
 @router.post("/documents/upload")

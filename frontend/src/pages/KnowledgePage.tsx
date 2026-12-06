@@ -11,8 +11,9 @@ import {
   ClipboardPaste,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
 } from "lucide-react";
-import { apiRequest } from "../lib/api";
+import { apiRequest, getApiBaseUrl } from "../lib/api";
 import type {
   DecisionItem,
   DocumentChunk,
@@ -170,6 +171,32 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
       setActivePageIdx(0);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to load document preview", "error");
+    }
+  }
+
+  async function openOriginalFile(doc: Pick<DocumentItem, "id" | "file_name" | "title">) {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/documents/${doc.id}/file`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || `Unable to open file (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, "_blank", "noopener,noreferrer");
+      if (!win) {
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = doc.file_name || `${doc.title}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to open uploaded file", "error");
     }
   }
 
@@ -405,14 +432,26 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => setDocToDelete(doc)}
-                        className="p-2 rounded-xl text-[#827A70] hover:text-[#590907] hover:bg-[#590907]/10 transition-colors cursor-pointer"
-                        aria-label={`Delete ${doc.title}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void openOriginalFile(doc)}
+                          className="p-2 rounded-xl text-[#827A70] hover:text-[#590907] hover:bg-[#E8D2B5]/45 transition-colors cursor-pointer"
+                          aria-label={`Open ${doc.title}`}
+                          title="Open uploaded file"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDocToDelete(doc)}
+                          className="p-2 rounded-xl text-[#827A70] hover:text-[#590907] hover:bg-[#590907]/10 transition-colors cursor-pointer"
+                          aria-label={`Delete ${doc.title}`}
+                          title="Delete document"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -431,6 +470,22 @@ export function KnowledgePage({ token, profile }: { token: string; profile: User
       >
         {selectedDoc && (
           <div className="space-y-6">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-[#827A70] truncate">
+                {selectedDoc.document.source_type === "paste"
+                  ? "Pasted text"
+                  : selectedDoc.document.file_name}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void openOriginalFile(selectedDoc.document)}
+                icon={<ExternalLink className="h-3.5 w-3.5 text-[#590907]" />}
+              >
+                Open file
+              </Button>
+            </div>
             {selectedDoc.document.summary && (
               <div className="rounded-2xl bg-[#E8D2B5]/30 border border-[#E4DACE] p-4 space-y-1.5">
                 <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#590907]">Summary</h3>

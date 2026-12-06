@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { fetchHealth, type HealthResponse } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { AmbientParticles } from "./AmbientParticles";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
@@ -66,6 +67,7 @@ export function LoginPage() {
           "radial-gradient(circle at 20% 15%, rgba(232, 210, 181, 0.52) 0%, rgba(247, 243, 236, 0.94) 52%, rgba(165, 167, 155, 0.18) 100%)",
       }}
     >
+      <AmbientParticles density={42} />
       {/* Ambient drifting gradient orbs */}
       <div
         aria-hidden="true"

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { UserProfile } from "../types/echo";
 import { supabase } from "../lib/supabase";
+import { AmbientParticles } from "./AmbientParticles";
 
 interface LayoutProps {
   profile: UserProfile | null;
@@ -76,8 +77,9 @@ export function Layout({ profile, newDiscoveriesCount, children }: LayoutProps) 
     .toUpperCase();
 
   return (
-    <div className="min-h-screen flex bg-[#F7F3EC] text-[#292522]">
-      <aside className="hidden md:flex md:w-64 md:flex-col md:sticky md:top-0 md:h-screen border-r border-[#A5A79B]/40 bg-[#A5A79B]/22 backdrop-blur-xs shrink-0">
+    <div className="min-h-screen flex bg-[#F7F3EC] text-[#292522] relative">
+      <AmbientParticles density={36} />
+      <aside className="hidden md:flex md:w-64 md:flex-col md:sticky md:top-0 md:h-screen border-r border-[#A5A79B]/40 bg-[#A5A79B]/22 backdrop-blur-xs shrink-0 relative z-10">
         <div className="h-16 px-5 flex items-center gap-3 border-b border-[#A5A79B]/35">
           <div
             className="h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border border-[#4A0705]"
@@ -208,7 +210,7 @@ export function Layout({ profile, newDiscoveriesCount, children }: LayoutProps) 
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 relative z-10">
         <header className="sticky top-0 z-30 h-16 bg-[#FCF9F4]/90 backdrop-blur-md border-b border-[#E4DACE] px-4 md:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <button
